@@ -1,0 +1,36 @@
+# Reusable application chart
+
+Install this chart with non-secret values owned by the application repository. `components` maps
+component names to image, Service ports, replicas, Kubernetes `env`/`envFrom`, probes, resources,
+and scheduling fields. Each component gets a Deployment and Service named `<release>-<component>`.
+`configMaps` maps names to string-valued data. `routes` declares Traefik strip-prefix middleware and
+Ingress routes, including the namespace of the target Service; set `stripPrefix: false` for paths that must remain unchanged. Refer to Gugum's `helm/gugum/values.yaml`
+for a complete example. The `infrastructure` values select optional MySQL and MinIO provisioning.
+
+```sh
+helm template gugum ./helm/application -n gugum -f <gugum-checkout>/helm/gugum/values.yaml
+```
+
+Use Secrets via `env.valueFrom.secretKeyRef`, never values containing passwords or tokens. The
+operator must authorize any route namespace outside the application namespace, pre-create TLS
+Secrets there, and review host/path collisions. Kubernetes Ingress must reside in the namespace
+of its target Service. The media route must preserve the Host, query, method and body for S3
+signatures. Arbitrary application values can select images and Secret references; this chart is
+not a security boundary between mutually untrusted tenants.
+
+Existing releases need a rehearsed Helm ownership migration, particularly when routes are
+currently owned by another release. Do not assume `--take-ownership` keeps an old release from
+deleting a resource in its stored manifest. The chart has not been validated against a live cluster.
+
+## Provisioning
+
+Set `infrastructure.database.enabled` and/or `infrastructure.media.enabled` in application values.
+The operator must create the platform administrator Secrets and install shared services first.
+The namespace in the declaration must match the release namespace. Use `--wait --wait-for-jobs`
+so both the workloads and revision-specific provisioning Jobs finish. Jobs run in the platform
+namespace and access administrator Secrets; application workloads receive only the restricted Secret.
+The installer needs permissions in both namespaces and must be trusted to select resource names and
+admin Secret references. Existing restricted Secret keys must match the declared resources; missing
+keys fail provisioning and are not replaced. Uninstall does not remove the generated Secret or external
+MySQL and MinIO state. Verify backups and rehearse Helm ownership transfers before moving an existing
+release to this chart. Provisioning has not been validated on a live cluster.

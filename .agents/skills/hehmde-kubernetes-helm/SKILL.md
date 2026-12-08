@@ -5,7 +5,11 @@ description: Change or diagnose Kubernetes and Helm configuration for Gugum and 
 
 # Kubernetes and Helm for Hehmde Lab
 
-Read both repositories' AGENTS.md, Home Platform's docs/architecture.md, and Gugum's docs/platform-integration.md; use the relevant deployment guide or runbook for the task. Inspect actual charts and values, and treat conflicting documentation as a finding. Home Platform owns K3s, shared services, ingress and onboarding; Gugum owns its workload chart and application behavior. The integration document describes the current onboarding contract.
+Read the relevant project instructions under agent-team/docs/<project>/instructions.md and the relevant architecture and integration documents under agent-team/docs; use the relevant deployment guide or runbook for the task. Inspect actual charts and values, and treat conflicting documentation as a finding. Home Platform owns K3s, shared services, and reusable Helm charts; Gugum owns its deployment values and application behavior. The integration document describes the current onboarding contract.
+
+For a concise application values starting point, see [application-values.yaml](references/application-values.yaml); adapt it to the current chart and service requirements.
+
+Keep service values concise: prefer suitable chart or Kubernetes defaults over redundant settings, retaining explicit values when needed for behavior, compatibility, or clarity. Compare rendered manifests, including environment overrides, when removing settings.
 
 For chart changes check namespaces, Secret and ConfigMap references, service endpoints, resource requests, probes, network policies, ARM64 images and persistent volume ownership as applicable. Retain stateful volumes, avoid platform administrator credentials in workloads, and keep actual secrets out of Helm values and output. Keep MinIO private; never modify its underlying data files.
 

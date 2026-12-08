@@ -1,0 +1,27 @@
+# Hehmde Lab architecture
+
+The lab runs family services on a shared, self-hosted Kubernetes platform. `home-platform`
+owns K3s, storage, shared MySQL and MinIO, the ingress controller, and reusable Helm charts.
+Each application owns its workloads, resource declarations, routes, schema migrations, and
+restricted credentials. The coordinator maintains this overview and the cross-project contract.
+
+Gugum stores metadata in its own MySQL database and media in a private MinIO bucket. Its backend
+authorizes requests and issues short-lived signed media URLs. Applications do not receive platform
+administrator credentials or access platform data directories. `/gugum` serves the UI, `/gugum/api`
+serves its API, and `/media` forwards signed requests to MinIO, preserving the host, method, body,
+and query while stripping only `/media`.
+
+Gugum supplies values to the reusable application chart, which renders workloads, routes, and
+optional infrastructure provisioning. Configuration stays in the owning application repository;
+shared infrastructure and chart implementation stay in `home-platform`. Existing releases require
+a rehearsed Helm ownership migration; rendering alone does not verify cluster behavior.
+
+## Details
+
+- [Gugum project instructions](gugum/instructions.md)
+- [Home Platform project instructions](home-platform/instructions.md)
+- [Gugum architecture and product handoff](gugum/architecture.md)
+- [Gugum and platform integration](gugum/platform-integration.md)
+- [Home Platform architecture](home-platform/architecture.md)
+- [Gugum product, backlog, and deployment](gugum/)
+- [Platform deployment and operations](home-platform/)

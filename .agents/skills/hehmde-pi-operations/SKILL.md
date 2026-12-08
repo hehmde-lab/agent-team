@@ -5,7 +5,7 @@ description: Plan or troubleshoot Raspberry Pi and K3s operations, stateful upgr
 
 # Raspberry Pi operations
 
-Read Home Platform's AGENTS.md, docs/architecture.md and the runbook relevant to the operation, including docs/runbooks/raspberry-pi-bootstrap.md or backup-restore.md when applicable. For Gugum deployment read its helm/gugum/README.md and docs/platform-integration.md. Determine whether the task concerns local Kind or the Pi before choosing commands.
+Read agent-team/docs/home-platform/instructions.md and the relevant architecture and runbooks under agent-team/docs/home-platform. For Gugum deployment read agent-team/docs/gugum/helm.md and platform-integration.md. Determine whether the task concerns local Kind or the Pi before choosing commands.
 
 Account for the single-node Pi's shared failure domain, ARM64 images, local persistent storage, capacity, pinned component versions and recovery path. Confirm the actual target context without printing credentials. Use non-mutating diagnostics first when investigating and distinguish observed state from assumptions.
 
