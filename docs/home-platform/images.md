@@ -8,8 +8,10 @@ make packages public. The workflow rebuilds periodically and can be run manually
 and restart remain operator actions. Each image is first pushed under a run-specific tag, then
 Trivy scans its `linux/amd64` and `linux/arm64` variants for OS and library vulnerabilities.
 Any detected HIGH or CRITICAL issue, including one without a known fix, or a scan error fails that
-image's job and prevents promotion to `latest`. Findings appear in the Actions job log; they are
-not uploaded to GitHub code scanning. The candidate run tag is already published and must not be
+image's job and prevents promotion to `latest`. Each completed scan uploads a `trivy-<image>`
+Actions artifact with per-architecture JSON reports and the image digest, retained for 30 days;
+the job log includes a concise findings summary. Build or scanner setup failures may prevent
+report creation. Reports are not uploaded to GitHub code scanning. The candidate run tag is already published and must not be
 treated as approved. Each image is handled independently, so a failed run can leave the three
 `latest` tags at different revisions; check all jobs before rollout. Run-specific tags identify a
 build but are still mutable registry tags.
