@@ -1,5 +1,43 @@
 # Platform image builds
 
+The Home Platform GitHub Actions workflow builds `linux/amd64` and `linux/arm64` images and
+publishes them to `ghcr.io/hehmde-lab/home-platform/{minio,mc,kubectl}`. A successful run is
+required before the charts' default `latest` references can be pulled. Image publication and
+package visibility are managed in GitHub; checking in the workflow does not publish images or
+make packages public. The workflow rebuilds periodically and can be run manually, but deployment
+and restart remain operator actions. Each image is first pushed under a run-specific tag, then
+Trivy scans its `linux/amd64` and `linux/arm64` variants for OS and library vulnerabilities.
+Any detected HIGH or CRITICAL issue, including one without a known fix, or a scan error fails that
+image's job and prevents promotion to `latest`. Findings appear in the Actions job log; they are
+not uploaded to GitHub code scanning. The candidate run tag is already published and must not be
+treated as approved. Each image is handled independently, so a failed run can leave the three
+`latest` tags at different revisions; check all jobs before rollout. Run-specific tags identify a
+build but are still mutable registry tags.
+
+For private packages, grant a GitHub credential package read access and create a Kubernetes
+registry Secret in the platform namespace through the approved secret-management process. Set
+`platform.imagePullSecrets` on both the `home-platform` chart and each `application` release:
+for example, use a non-secret values file containing `platform: { imagePullSecrets: [{ name: ghcr-pull }] }`.
+Application provisioning Jobs run in the platform namespace, so their pull Secret must exist
+there; application workloads in other namespaces need their own pull Secrets when their images
+are private. Do not commit credentials or pass them as Helm values.
+
+The custom image defaults use `latest` and `Always`. Kubernetes pulls when a Pod starts; a new
+registry push does not restart a running MinIO Pod. After checking the image workflow, review the
+new build and release notes, verify backups and test compatibility before restarting the MinIO
+Deployment in a maintenance window. Provisioning Jobs use the selected image on their next run.
+Helm rollback alone does not restore the prior image when both revisions refer to mutable
+`latest`: record the deployed manifest digest before changing it, then set the relevant chart
+image's `tag` to that full `sha256:...` digest and restart or upgrade. The charts render these
+custom image digests with `@`; retain the registry artifact and test recovery. A pinned digest
+may use `IfNotPresent` if desired.
+
+Rebuilds refresh only the components that actually change in the pinned base image tags or package
+repositories; they do not update the pinned MinIO, `mc`, Go, or kubectl versions automatically,
+and do not guarantee vulnerability fixes. Review alerts and deliberately update source or base
+pins when necessary. The scanner depends on its vulnerability database and cannot guarantee the
+absence of undiscovered issues. Archived MinIO has no assurance of future upstream security fixes.
+
 ## MinIO server
 
 `images/minio/Dockerfile` builds unmodified MinIO source at `RELEASE.2025-10-15T17-29-55Z`, the final upstream

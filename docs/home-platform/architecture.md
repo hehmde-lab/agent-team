@@ -170,7 +170,7 @@ minio.platform.svc.cluster.local:9000
 
 MySQL is cluster-internal only. The MinIO console is cluster-internal and exposed temporarily with a port-forward for
 administration. The S3 API may have a browser-reachable ingress because Gugum uses signed direct uploads and
-downloads; that ingress does not make a bucket public.
+downloads; Gugum production uses a private Tailscale Ingress and its frontend proxy, and the bucket remains private. See [private access](runbooks/tailscale-access.md).
 
 Network policies should allow application workloads to reach only the required platform service ports and should
 restrict database and administrative endpoints from the LAN.
@@ -203,7 +203,7 @@ query-latency metrics.
 - Keep object keys server-generated where the application requires authorization or ownership guarantees.
 - Do not allow any non-MinIO process to read, rename, delete, back up, or otherwise manipulate files inside the MinIO
   data directory.
-- Pin the MinIO container version or digest. Do not operate the shared platform on an unreviewed `latest` image.
+- Custom image defaults use GHCR `latest` with pull-on-start; review builds before rollout and record the image digest for rollback. See [image operations](images.md).
 - Configure CORS per approved browser origin and keep all buckets private. Issue short-lived signed URLs only after
   application authorization.
 - Gugum's approved local browser origins include `http://hehmde-pi.local:8080`; `:18080` is also retained for an

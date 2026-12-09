@@ -4,11 +4,11 @@ Install this chart with non-secret values owned by the application repository. `
 component names to image, Service ports, replicas, Kubernetes `env`/`envFrom`, probes, resources,
 and scheduling fields. Each component gets a Deployment and Service named `<release>-<component>`.
 `configMaps` maps names to string-valued data. `routes` declares Traefik strip-prefix middleware and
-Ingress routes, including the namespace of the target Service; set `stripPrefix: false` for paths that must remain unchanged. Refer to Gugum's `helm/gugum/values.yaml`
+Ingress routes, including the namespace of the target Service; set `stripPrefix: false` for paths that must remain unchanged. Refer to Gugum's `platform-values.yaml`
 for a complete example. The `infrastructure` values select optional MySQL and MinIO provisioning.
 
 ```sh
-helm template gugum ./helm/application -n gugum -f <gugum-checkout>/helm/gugum/values.yaml
+helm template gugum ./helm/application -n gugum -f <gugum-checkout>/platform-values.yaml --set-string tailscaleIngress.fqdn=gugum.<tailnet>.ts.net
 ```
 
 Use Secrets via `env.valueFrom.secretKeyRef`, never values containing passwords or tokens. The
@@ -34,3 +34,8 @@ admin Secret references. Existing restricted Secret keys must match the declared
 keys fail provisioning and are not replaced. Uninstall does not remove the generated Secret or external
 MySQL and MinIO state. Verify backups and rehearse Helm ownership transfers before moving an existing
 release to this chart. Provisioning has not been validated on a live cluster.
+
+When Tailscale ingress is enabled, `tailscaleIngress.endpointConfigMap` and `endpointKey` can name a
+configured ConfigMap and its public-origin key. The chart fills that key with `https://` plus the
+configured FQDN; an explicitly supplied nonempty value must match. With Tailscale ingress disabled,
+the ConfigMap values are used unchanged, allowing a separate local origin.

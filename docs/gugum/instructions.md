@@ -34,7 +34,7 @@ The repository currently contains:
 - a protected memory API for creating/listing memories, moving them to a seven-day deleted-memory bucket, restoring or permanently deleting them, and managing image/video upload completion within a collection
 - a protected bulk-download API that streams selected ready memory media as one ZIP archive
 - a MinIO adapter that issues signed view/download URLs and validates completed uploads
-- application values at `helm/gugum` consumed by the reusable `home-platform/helm/application` chart; shared MySQL, MinIO, storage, provisioning machinery, and local Kind setup live in `home-platform`; Gugum owns its infrastructure declaration and routes
+- application values at `platform-values.yaml` consumed by the reusable `home-platform/helm/application` chart; shared MySQL, MinIO, storage, provisioning machinery, and local Kind setup live in `home-platform`; Gugum owns its infrastructure declaration and routes
 
 ## Deployment context
 - The service is intended to run on a home server, initially a local PC and later likely a Raspberry Pi 5.
@@ -43,7 +43,7 @@ The repository currently contains:
 - Family images and videos are stored in the platform MinIO service, not MySQL. Gugum never mounts or directly manages the platform storage directories.
 - MinIO owns its data directory; no FTP, SMB, NFS, or other process may modify MinIO object files directly.
 - The reusable local Kind cluster, host storage mounts, ingress controller, TLS, and network configuration are managed by the `home-platform` workspace. Gugum ingress uses one shared host, routing Gugum at `/gugum`, its API at `/gugum/api`, and signed media at `/media` without exposing the bucket publicly.
-- Local browser access is `http://hehmde-pi.local/gugum`; public access is `https://hehmde.com/gugum`. Signed media uses `https://hehmde.com/media`; the bucket remains private and only signed URLs grant object access.
+- Production browser access uses `https://gugum.<tailnet>.ts.net/gugum` through Tailscale; signed media uses the same host at `/media`. Local Kind routing requires a separately supplied override. The bucket remains private.
 - Keep deployment decisions compatible with containerized, self-hosted environments.
 
 ## Working conventions
@@ -57,7 +57,7 @@ The repository currently contains:
 - After completing and verifying a new feature, commit it and push it to the GitHub `main` branch.
 - After every backend change, automatically rebuild and restart the local backend before manual testing so the running service contains the current code.
 - Keep environment specific values in configuration files or environment variables.
-- Keep application Helm deployment settings in `helm/gugum/values.yaml` or an explicitly supplied, non-secret values override. Reference externally managed Secrets by name/key; never put secret material in Helm values.
+- Keep application Helm deployment settings in `platform-values.yaml` or an explicitly supplied, non-secret values override. Reference externally managed Secrets by name/key; never put secret material in Helm values.
 - Use Flyway migrations for every persistent schema change; do not rely on Hibernate schema updates.
 - Do not store media bytes in MySQL. Persist object keys, media metadata, upload status, and ownership/audit metadata only.
 - Generate object keys server-side. Do not expose permanent storage credentials or make the media bucket public.

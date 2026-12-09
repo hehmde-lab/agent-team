@@ -12,13 +12,13 @@ both workloads. This also makes a same-version redeployment use the newly import
 From the repository root, run:
 
 ```powershell
-.\scripts\deploy-pi.ps1 -PiTarget <pi-user>@hehmde-pi.local
+.\scripts\deploy-pi.ps1 -PiTarget <pi-user>@hehmde-pi.local -TailscaleFqdn gugum.<tailnet>.ts.net
 ```
 
 If the platform kubeconfig has a different path, pass it explicitly:
 
 ```powershell
-.\scripts\deploy-pi.ps1 -PiTarget <pi-user>@hehmde-pi.local -Kubeconfig C:\path\to\home-platform.yaml
+.\scripts\deploy-pi.ps1 -PiTarget <pi-user>@hehmde-pi.local -TailscaleFqdn gugum.<tailnet>.ts.net -Kubeconfig C:\path\to\home-platform.yaml
 ```
 
 The script requires Docker Desktop with Buildx, OpenSSH `scp`/`ssh`, Helm, kubectl, and a home-platform checkout. Pass `-PlatformChart` if its shared application chart is not at the default workspace path. On its first run it creates a
@@ -59,7 +59,7 @@ process memory. The owner is created only when that email does not already exist
 not reset an existing owner's password.
 
 ```powershell
-helm upgrade --install gugum C:\prog\home-platform\helm\application --namespace gugum --values .\helm\gugum\values.yaml --wait --wait-for-jobs --timeout 10m
+helm upgrade --install gugum C:\prog\home-platform\helm\application --namespace gugum --values .\platform-values.yaml --set-string tailscaleIngress.fqdn=gugum.<tailnet>.ts.net --wait --wait-for-jobs --timeout 10m
 ```
 
 If an earlier install left Pods in `ImagePullBackOff`, importing the matching images above is sufficient; restart the
@@ -72,17 +72,14 @@ kubectl --kubeconfig $platformKubeconfig rollout status deployment/gugum-backend
 kubectl --kubeconfig $platformKubeconfig rollout status deployment/gugum-frontend -n gugum --timeout=300s
 ```
 
-For local Kind, build and load both images, then add the Kind override:
-
-```powershell
-helm upgrade --install gugum C:\prog\home-platform\helm\application --namespace gugum --create-namespace --values .\helm\gugum\values.yaml --values .\helm\gugum\values-kind.yaml --wait --wait-for-jobs --timeout 10m
-```
+No local Kind override is included. A Kind deployment needs separately supplied values for its
+local routes and browser-visible media origin, plus images loaded into the Kind node.
 
 Install the shared platform first, then the application release containing provisioning, workloads and routes.
 
 ## Configuration
 
-`values.yaml` is the complete supported configuration surface. Its most important groups are:
+`platform-values.yaml` is the complete supported configuration surface. Its most important groups are:
 
 | Values path | Purpose |
 | --- | --- |

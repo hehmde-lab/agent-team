@@ -1,0 +1,12 @@
+---
+name: hehmde-coordination
+description: Coordinate nontrivial Hehmde Lab engineering work through the coordinator and required specialists, including delegation fallback and verification.
+---
+
+# Coordinate Hehmde Lab work
+
+Follow the applicable AGENTS.md routing triggers and higher-priority instructions. Use hehmde-task-context to establish the objective, repository boundaries, existing changes, dependencies, and acceptance criteria. For nontrivial infrastructure work, delegate to the devops agent when available and permitted; if it cannot be used, explain why and handle the work directly or assign another suitable agent. Do not recursively delegate a coordinator's own assessment to another coordinator.
+
+Assign each delegate a concrete outcome, file ownership, relevant contracts, constraints, and expected checks. Tell editing delegates they share the workspace and must preserve others' changes. Use hehmde-agent-handoff for handoff details and overlap; coordinate dependencies and reconcile changes without assuming that delegation authorizes external actions.
+
+Integrate the results, inspect affected repository contracts and current changes, and use hehmde-result-verification to check the requested outcome. Report actual checks, unresolved risks, fallback decisions, and limitations. Follow the user's instructions and platform permissions throughout.

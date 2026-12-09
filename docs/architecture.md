@@ -9,7 +9,7 @@ Gugum stores metadata in its own MySQL database and media in a private MinIO buc
 authorizes requests and issues short-lived signed media URLs. Applications do not receive platform
 administrator credentials or access platform data directories. `/gugum` serves the UI, `/gugum/api`
 serves its API, and `/media` forwards signed requests to MinIO, preserving the host, method, body,
-and query while stripping only `/media`.
+and query while stripping only `/media`. Production access enters through a standalone Tailscale Ingress; the Gugum frontend proxy routes both paths.
 
 Gugum supplies values to the reusable application chart, which renders workloads, routes, and
 optional infrastructure provisioning. Configuration stays in the owning application repository;

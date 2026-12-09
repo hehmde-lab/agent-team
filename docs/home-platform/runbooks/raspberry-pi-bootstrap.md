@@ -141,33 +141,12 @@ sudo kubectl get nodes -o wide
 
 Do not expose `/etc/rancher/k3s/k3s.yaml`. It is a cluster-administrator credential.
 
-## Load locally built MinIO images
+## Make platform images available
 
-The platform does not use the obsolete prebuilt MinIO `latest` image. Build `images/minio`, `images/mc`, and the
-shell-capable Kubernetes helper `images/kubectl` for `linux/arm64` from the `home-platform` repository:
-
-```bash
-docker buildx build --platform linux/arm64 \
-  --tag home-platform/minio:RELEASE.2025-10-15T17-29-55Z \
-  --output type=oci,dest=home-platform-minio-arm64.tar images/minio
-
-docker buildx build --platform linux/arm64 \
-  --tag home-platform/mc:RELEASE.2025-08-13T08-35-41Z \
-  --output type=oci,dest=home-platform-mc-arm64.tar images/mc
-
-docker buildx build --platform linux/arm64 \
-  --tag home-platform/kubectl:v1.32.3 \
-  --output type=oci,dest=home-platform-kubectl-arm64.tar images/kubectl
-```
-
-Transfer the OCI archives to the Pi and import them:
-
-```bash
-sudo k3s ctr images import home-platform-minio-arm64.tar
-sudo k3s ctr images import home-platform-mc-arm64.tar
-sudo k3s ctr images import home-platform-kubectl-arm64.tar
-sudo k3s ctr images list | grep home-platform
-```
+The platform pulls multi-architecture images from GHCR; see [platform image builds](../images.md)
+for publication, private package access, update, and rollback. Wait for a successful image workflow
+before the first deployment and ensure the Pi can reach the registry. For private packages, create
+an image pull Secret in the platform namespace and configure it on both charts as described there.
 
 ## Deploy the platform
 
@@ -201,16 +180,9 @@ directory and never commit or share it.
    solution, add the desired LAN name under `tls-san:` in `/etc/rancher/k3s/config.yaml` and rotate the `api-server`
    certificate during a maintenance window before changing the kubeconfig back.
 
-2. Build the pinned ARM64 MinIO, `mc`, and shell-capable `kubectl` helper images on the PC, copy the OCI archives to
-   the Pi, then import them into K3s:
-
-   ```powershell
-   docker buildx build --platform linux/arm64 --tag home-platform/minio:RELEASE.2025-10-15T17-29-55Z --output type=oci,dest=home-platform-minio-arm64.tar images/minio
-   docker buildx build --platform linux/arm64 --tag home-platform/mc:RELEASE.2025-08-13T08-35-41Z --output type=oci,dest=home-platform-mc-arm64.tar images/mc
-   docker buildx build --platform linux/arm64 --tag home-platform/kubectl:v1.32.3 --output type=oci,dest=home-platform-kubectl-arm64.tar images/kubectl
-   scp .\home-platform-minio-arm64.tar .\home-platform-mc-arm64.tar .\home-platform-kubectl-arm64.tar <pi-user>@<pi-host>:/tmp/
-   ssh <pi-user>@<pi-host> "sudo k3s ctr images import /tmp/home-platform-minio-arm64.tar && sudo k3s ctr images import /tmp/home-platform-mc-arm64.tar && sudo k3s ctr images import /tmp/home-platform-kubectl-arm64.tar && rm /tmp/home-platform-minio-arm64.tar /tmp/home-platform-mc-arm64.tar /tmp/home-platform-kubectl-arm64.tar"
-   ```
+2. Confirm that the GHCR packages have been published for `linux/arm64` and the Pi can pull
+   them. Follow [platform image builds](../images.md) for private registry authentication and
+   image selection. No manual image archive transfer is required.
 
 3. Create the platform administrator Secrets yourself through the approved secret-management process. The Helm chart
    expects `platform-mysql-admin` (`MYSQL_ROOT_PASSWORD`) and `platform-minio-admin` (`MINIO_ROOT_USER`,

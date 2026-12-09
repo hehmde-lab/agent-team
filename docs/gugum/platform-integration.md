@@ -1,7 +1,7 @@
 # Home platform integration
 
 `home-platform` owns shared MySQL, MinIO, storage, cluster networking and the ingress controller.
-Gugum declares workloads, routes, and required infrastructure in `helm/gugum/values.yaml`.
+Gugum declares workloads, routes, and required infrastructure in `platform-values.yaml`.
 The reusable `home-platform/helm/application` chart provisions selected resources and renders the
 workloads and routes as one release. An operator installs it: provisioning Jobs in the platform
 namespace use administrator Secrets, while Gugum workloads receive only restricted credentials.
@@ -28,15 +28,10 @@ For a **new** installation, from this repository (adjust the platform checkout p
 $platformRepo = 'C:\prog\home-platform'
 kubectl create namespace gugum --dry-run=client -o yaml | kubectl apply -f -
 # Supply gugum-backend-secret and platform administrator Secrets separately.
-helm upgrade --install gugum "$platformRepo/helm/application" --namespace gugum --values helm/gugum/values.yaml --wait --wait-for-jobs --timeout 10m
+helm upgrade --install gugum "$platformRepo/helm/application" --namespace gugum --values platform-values.yaml --set-string tailscaleIngress.fqdn=gugum.<tailnet>.ts.net --wait --wait-for-jobs --timeout 10m
 ```
 
-For Kind, append `--values helm/gugum/values-kind.yaml` to the workload command. The Pi deployment
-script upgrades infrastructure, workloads and routes in the same release. Its default shared chart path matches this workspace; pass `-PlatformChart` if it differs. Provide TLS Secrets in
-both `gugum` and `platform` before enabling public routes. Configure LAN/public endpoints and route
-settings in service-owned values. Keep the database name and media bucket in the application contract consistent with the `infrastructure` declaration in the same values file. The `/gugum` route strips that prefix and forwards to the frontend;
-`/gugum/api` reaches the backend through the frontend proxy. The `/media` route runs in `platform`
-to reach MinIO and strips only `/media`, preserving host, method, body and query for S3 signatures.
+The Pi deployment script upgrades infrastructure, workloads and routes in the same release. Its default shared chart path matches this workspace; pass `-PlatformChart` if it differs. Configure the actual MagicDNS hostname as described in the [private access runbook](../home-platform/runbooks/tailscale-access.md). The Tailscale operator supplies TLS. Keep the database name and media bucket consistent with the infrastructure declaration. The frontend proxy serves `/gugum`, forwards `/gugum/api` to the backend, and forwards `/media` to MinIO while preserving host, method, body and query and stripping only `/media`. No local Kind override is included; Kind requires separately supplied local routing and media origin values.
 
 **Existing installations:** do not upgrade the old `home-platform` release using the new chart, or merge an existing separate provisioning or routes release into Gugum, without a rehearsed ownership transfer.
 Its stored Helm manifest owns Gugum resources, potentially including the namespace; removing them

@@ -43,7 +43,7 @@ and the ingress controller are owned by the separate `home-platform` workspace. 
 | `frontend/` | React 18, TypeScript, Vite single-page UI and its Nginx production container. `src/App.tsx` holds the current screen and dialog state; `src/api.ts` is the API client. |
 | `backend/` | Java 21 / Spring Boot 3.4 API, security, domain services, Flyway migrations, and tests. |
 | `backend/src/main/resources/db/migration/` | Ordered MySQL/H2 schema migrations. Never modify an applied migration; add a new one. |
-| `helm/gugum/` | Gugum values for the reusable application chart, runtime contract, and routes. The service declaration provisions restricted credentials via the reusable platform chart. |
+| `platform-values.yaml` | Gugum values for the reusable application chart, runtime contract, and routes. The service declaration provisions restricted credentials via the reusable platform chart. |
 | `agent-team/docs/gugum/helm.md` | Deployment and the contract for consuming `home-platform`. |
 | `agent-team/docs/gugum/platform-integration.md` | Gugum's database, bucket, credential, endpoint, and deployment-order contract with `home-platform`. |
 | `agent-team/docs/gugum/user-stories.md` | Accepted product behaviour and UI requirements. |
@@ -169,7 +169,7 @@ The defaults in `application.properties` use an in-memory H2 database. The `k8s`
 | `GUGUM_JWT_TTL_SECONDS` | Access-token lifetime; default 3600. |
 | `GUGUM_BOOTSTRAP_OWNER_EMAIL`, `GUGUM_BOOTSTRAP_OWNER_PASSWORD` | Initial owner account values. |
 | `GUGUM_MEDIA_S3_ENDPOINT` | Backend-reachable MinIO endpoint, for example internal service DNS. |
-| `GUGUM_MEDIA_PUBLIC_ENDPOINT` | Shared browser origin used while signing MinIO URLs: `https://hehmde.com` in production. The ingress must preserve this host when forwarding signed media. |
+| `GUGUM_MEDIA_PUBLIC_ENDPOINT` | Browser origin used while signing MinIO URLs: `https://gugum.<tailnet>.ts.net` in production. The proxy preserves this host. |
 | `GUGUM_MEDIA_PUBLIC_PATH_PREFIX` | Browser-facing media route prepended after signing; `/media` for the shared origin, empty for direct local Compose MinIO. The ingress removes this prefix before MinIO validates the signature. |
 | `GUGUM_MEDIA_ACCESS_KEY`, `GUGUM_MEDIA_SECRET_KEY` | Restricted credentials for the private `gugum-media` bucket. Kubernetes reads them from `gugum-platform-secret`; platform root credentials are never supplied to Gugum. |
 | `GUGUM_MEDIA_BUCKET` | Private bucket, default `gugum-media`. |
@@ -221,20 +221,13 @@ shared-service versions, ingress infrastructure, and backup procedures.
   restricted to the private `gugum-media` bucket.
 - `gugum-platform-secret` supplies `MYSQL_USERNAME`, `MYSQL_PASSWORD`, `MINIO_ACCESS_KEY`, and `MINIO_SECRET_KEY`.
   Platform administrator credentials never enter the Gugum namespace.
-- Gugum owns its ingress manifests, TLS Secret references, and Traefik middleware. It exposes one host:
-  `http://hehmde-pi.local` on the LAN and `https://hehmde.com` publicly. Gugum is served at `/gugum`, its API at
-  `/gugum/api`, and signed media at `/media`. The frontend proxies the API over cluster networking. A browser receives
-  signed media URLs such as
-  `https://hehmde.com/media/gugum-media/...`. The media route removes `/media` before forwarding to MinIO while
-  preserving the request host, method, body, and query string; this is required for the original S3 signature to
-  remain valid. No public `media.hehmde.com` route exists.
+- A standalone Tailscale Ingress exposes the frontend at `https://gugum.<tailnet>.ts.net` with `/gugum`, `/gugum/api`, and `/media`. The frontend proxy removes `/media` before forwarding to MinIO and preserves the host, method, body, and query needed for signatures. The ingress has no Funnel enabled.
 - Local Kind host ports remain `8080` and `8443` when configured by the platform.
-- The Pi LAN contract uses `http://hehmde-pi.local` with `GUGUM_MEDIA_PUBLIC_PATH_PREFIX=/media`, so direct signed
-  uploads and downloads stay on the local cluster without a media subdomain. A Kind override may use its mapped port.
+- Local Kind deployments require separately supplied values for their browser origin and Traefik routes; no Kind override is included.
 - `VERSION` is the shared frontend/backend release tag for Pi deployments. `scripts/deploy-pi.ps1` builds both ARM64
   images, imports them into the Pi's K3s image store, upgrades the Gugum chart, and restarts both workloads so an
   imported image is used even when the tag is unchanged. For Kind, load both versioned images
-  with `kind load docker-image`, install the chart with the Kind values override, then wait for both rollouts before
+  with `kind load docker-image`, supply an appropriate local values override, then wait for both rollouts before
   browser verification.
 
 ## Known gaps and change guidance
