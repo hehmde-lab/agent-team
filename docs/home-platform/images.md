@@ -53,8 +53,8 @@ is used only by provisioning/administration Jobs and is not a long-running servi
 
 ## Kubernetes client helper
 
-`images/kubectl/Dockerfile` combines the pinned Kubernetes `v1.32.3` `kubectl` binary with BusyBox `1.37.0`.
-Kubernetes' upstream image is intentionally shell-less, while the platform's short-lived onboarding Jobs use POSIX
+`images/kubectl/Dockerfile` combines the pinned Kubernetes `v1.36.8` `kubectl` binary with BusyBox `1.37.0`.
+This pin matches the platform's K3s 1.36 minor version and updates the Go toolchain and libraries flagged by Trivy.\nKubernetes' upstream image is intentionally shell-less, while the platform's short-lived onboarding Jobs use POSIX
 shell scripts to create application-scoped Secrets and provision database and bucket access. This helper is not
 used by application workloads.
 
