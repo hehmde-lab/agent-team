@@ -219,15 +219,17 @@ The platform uses the independently maintained PGSTY Silo object store. The Pi u
 [image operations](images.md). Review the fork's security advisories and deliberately update the pin; rebuilding
 an unchanged release alone does not deliver server security fixes.
 
-The Pi's historical Helm release still owns Gugum resources. Its transition chart is maintained at
-`home-platform/helm/silo-transition`; do not upgrade that release directly to the current platform chart until
-the application-resource ownership migration is rehearsed. The retired object-store bucket and its objects were deleted
+The Pi uses the canonical `helm/home-platform` chart for shared services and the canonical
+`helm/application` chart for Gugum. The retired object-store bucket and its objects were deleted
 through the S3 API and its PV/PVC removed; the retained host directory may still contain internal metadata and is
 not mounted by Silo. Existing database records may refer to deleted media.
 
-The Silo naming cutover uses `home-platform` revision 15 and `gugum` revision 8. Earlier Helm revisions
-reference retired service and Secret names; rolling back to them requires restoring those compatibility names
-and credential keys. The Gugum transition chart remains in its repository until application ownership migration.
+The ownership migration uses `home-platform` revision 18 and `gugum` revision 12. Earlier Helm revisions
+can reference retired names or previous ownership; rolling back requires a reviewed recovery plan and may
+require restoring compatibility names and credential keys. Helm upgrade of the old release removed transferred
+resources after the adopting chart dropped their live `helm.sh/resource-policy: keep` annotations; the application
+release was reapplied to restore them. Rehearse the complete sequence and verify live resources when transferring
+ownership; `--take-ownership` and a keep annotation in the old manifest alone are insufficient.
 
 ## Credentials and provisioning
 
@@ -246,8 +248,8 @@ release-owned provisioning Jobs in the platform namespace; Jobs use platform adm
 so only a trusted operator may install or alter the release. Database and object storage are
 independently optional. Jobs create restricted application credentials only if absent and do not
 delete persistent data or generated Secrets. `--wait --wait-for-jobs` waits for the Jobs as well
-as workloads; provisioning is not a post-install hook. Existing-release ownership transfer and
-cluster behavior still require rehearsal before production use.
+as workloads; provisioning is not a post-install hook. Provisioning jobs were intentionally disabled during
+the Pi ownership transfer to avoid changing existing accounts; normal deployments enable them by default.
 
 ## Backups and recovery
 
@@ -285,7 +287,7 @@ Applications own their provisioning values, workload settings, runtime contracts
 and deployment order are documented in `agent-team/docs/gugum/platform-integration.md`. Its `/media` route preserves
 the original host, method, body and query and strips only `/media` for signed Silo requests. Existing
 platform releases need a separately tested Helm resource-ownership migration before upgrading to the new
-chart; deleting the old manifest entries can delete live resources.
+chart; deleting old manifest entries can delete live resources even after ownership transfer.
 
 The platform base can be upgraded independently from an application only while those contracts remain compatible.
 Breaking endpoint, credential, database-version, or S3-policy changes require coordinated application updates and a

@@ -33,9 +33,15 @@ helm upgrade --install gugum "$platformRepo/helm/application" --namespace gugum 
 
 The Pi deployment script selects a published image release manifest and upgrades infrastructure, workloads and routes in the same release. The application chart renders the selected component digests; private GHCR packages require a pull Secret in the application namespace. Its default shared chart path matches this workspace; pass `-PlatformChart` if it differs. Configure the actual MagicDNS hostname as described in the [private access runbook](../home-platform/runbooks/tailscale-access.md). The Tailscale operator supplies TLS. Keep the database name and media bucket consistent with the infrastructure declaration. The frontend proxy serves `/gugum`, forwards `/gugum/api` to the backend, and forwards `/media` to Silo while preserving host, method, body and query and stripping only `/media`. No local Kind override is included; Kind requires separately supplied local routing and media origin values.
 
-**Existing installations:** do not upgrade the old `home-platform` release using the new chart, or merge an existing separate provisioning or routes release into Gugum, without a rehearsed ownership transfer.
+The Pi now uses the shared application chart for Gugum and the shared platform chart for platform services.
+Its local override uses `hehmde-pi.local`, disables Tailscale ingress, and retains the two namespace-specific
+GHCR pull Secrets. The ownership transfer temporarily disabled provisioning jobs; normal releases enable them.
+
+**Other existing installations:** do not upgrade an old `home-platform` release using the new chart, or merge an existing separate provisioning or routes release into Gugum, without a rehearsed ownership transfer.
 Its stored Helm manifest owns Gugum resources, potentially including the namespace; removing them
 can delete them. A tested staged ownership-transfer procedure is still required. Preserve the
 existing restricted Secret, database and bucket, verify backups, and rehearse the exact installed
-release on an isolated cluster before any migration. `--take-ownership` alone does not prevent the
-old release from deleting resources in its stored manifest.
+release on an isolated cluster before any migration. On the Pi, resources adopted by Gugum lost the live
+`helm.sh/resource-policy: keep` annotation and were removed by the old release upgrade even though its stored
+manifest contained that annotation; a subsequent application upgrade restored them. `--take-ownership` and
+the old manifest alone do not prevent deletion. Verify resource existence and ownership after every stage.

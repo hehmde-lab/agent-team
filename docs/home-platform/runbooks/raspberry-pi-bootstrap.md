@@ -222,5 +222,5 @@ directory and never commit or share it.
    ```
 
    Follow `agent-team/docs/gugum/platform-integration.md` to install its declaration, workloads and routes.
-   For an existing release containing application resources, do not run this upgrade: the Helm
-   ownership migration remains unvalidated, and deleting old manifest entries can delete resources.
+   The Pi's platform release has been migrated to the shared chart. For another existing release containing
+   application resources, rehearse ownership migration first: deleting old manifest entries can delete resources.

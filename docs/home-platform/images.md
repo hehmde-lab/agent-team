@@ -32,7 +32,7 @@ their respective namespaces. Those Secrets are separate and must both be updated
 token rotates. Keep `platform.imagePullSecrets` in the platform release's non-secret values during
 subsequent upgrades. For the application chart, Gugum's `platform-values-pi.yaml` references both
 namespace-local Secrets, including the one used by platform-namespace provisioning Jobs. The Pi's
-existing releases still require their transition charts until the ownership migration is rehearsed.
+releases now use the canonical shared charts.
 
 The helper image defaults use `latest` and `Always`; the Silo deployment pins an upstream image digest and uses
 `IfNotPresent`. Kubernetes pulls when a Pod starts; a new registry push does not restart a running object-store Pod.

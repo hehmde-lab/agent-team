@@ -20,7 +20,8 @@ not a security boundary between mutually untrusted tenants.
 
 Existing releases need a rehearsed Helm ownership migration, particularly when routes are
 currently owned by another release. Do not assume `--take-ownership` keeps an old release from
-deleting a resource in its stored manifest. The chart has not been validated against a live cluster.
+deleting a resource in its stored manifest. On the Pi, Gugum was migrated to this chart; each existing
+installation still needs its own rehearsed migration.
 
 
 The manually dispatched Home Platform application image workflow reads the selected application's
@@ -43,7 +44,9 @@ The installer needs permissions in both namespaces and must be trusted to select
 admin Secret references. Existing restricted Secret keys must match the declared resources; missing
 keys fail provisioning and are not replaced. Uninstall does not remove the generated Secret or external
 MySQL and Silo state. Verify backups and rehearse Helm ownership transfers before moving an existing
-release to this chart. Provisioning has not been validated on a live cluster.
+release to this chart. Provisioning jobs are enabled by default; `infrastructure.runProvisionJobs: false`
+temporarily suppresses them for a reviewed migration without removing their supporting resources. This
+option was used during the Pi ownership transfer, so that transfer did not validate live provisioning.
 
 When Tailscale ingress is enabled, `tailscaleIngress.endpointConfigMap` and `endpointKey` can name a
 configured ConfigMap and its public-origin key. The chart fills that key with `https://` plus the

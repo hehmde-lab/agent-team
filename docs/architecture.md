@@ -15,7 +15,8 @@ Production access enters through a standalone Tailscale Ingress; the Gugum front
 Gugum supplies values to the reusable application chart, which renders workloads, routes, and
 optional infrastructure provisioning. Configuration stays in the owning application repository;
 shared infrastructure, chart implementation, and manually dispatched application-image publishing workflow stay in `home-platform`. Application-owned component values select the build inputs and image destinations; published release manifests record the component digests for deployment. Existing releases require
-a rehearsed Helm ownership migration; rendering alone does not verify cluster behavior.
+a rehearsed Helm ownership migration; rendering alone does not verify cluster behavior. The Pi now uses both
+canonical charts after a staged ownership transfer and recovery of resources removed during that transfer.
 
 ## Details
 
