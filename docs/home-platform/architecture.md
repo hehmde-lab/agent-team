@@ -215,9 +215,7 @@ query-latency metrics.
 The initial resource envelope is a 1 GiB memory request, a 2 GiB memory limit, a 250 millicore CPU request, and a
 one-core CPU limit. Preview processing belongs to Gugum rather than Silo and must remain bounded independently.
 
-The platform uses the independently maintained PGSTY Silo object store. The target chart uses the
-`silo` Kubernetes service and a separate retained Silo PVC. The Pi remains on the previous `minio`
-service name until the coordinated rename cutover is completed. The pinned upstream release and image publication process are documented in
+The platform uses the independently maintained PGSTY Silo object store. The Pi uses the `silo` Kubernetes service and a separate retained Silo PVC. The pinned upstream release and image publication process are documented in
 [image operations](images.md). Review the fork's security advisories and deliberately update the pin; rebuilding
 an unchanged release alone does not deliver server security fixes.
 
@@ -226,6 +224,10 @@ The Pi's historical Helm release still owns Gugum resources. Its transition char
 the application-resource ownership migration is rehearsed. The retired object-store bucket and its objects were deleted
 through the S3 API and its PV/PVC removed; the retained host directory may still contain internal metadata and is
 not mounted by Silo. Existing database records may refer to deleted media.
+
+The Silo naming cutover uses `home-platform` revision 15 and `gugum` revision 8. Earlier Helm revisions
+reference retired service and Secret names; rolling back to them requires restoring those compatibility names
+and credential keys. The Gugum transition chart remains in its repository until application ownership migration.
 
 ## Credentials and provisioning
 

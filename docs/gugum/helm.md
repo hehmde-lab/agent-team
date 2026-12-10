@@ -16,7 +16,7 @@ deploying. Download the `release-manifest` Actions artifact (`release.json`) fro
 The manifest is also stored durably in `ghcr.io/hehmde-lab/gugum/release:run-<run-id>-<attempt>`.
 To recover its `release.json` after the Actions artifact expires, authenticate to GHCR if needed, pull
 that image with `docker pull --platform linux/arm64 <release-image>`, create a container with `docker create
-<release-image>`, copy `/release.json` out with `docker cp`, and remove the temporary container with
+<release-image> /unused`, copy `/release.json` out with `docker cp`, and remove the temporary container with
 `docker rm`. Retain the registry release artifact and its referenced component digests for rollback.
 
 The script requires Helm, kubectl, a kubeconfig for the target cluster, and a Home Platform checkout
