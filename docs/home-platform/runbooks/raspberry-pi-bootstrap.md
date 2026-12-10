@@ -1,5 +1,7 @@
 # Raspberry Pi bootstrap
 
+For scripted initialization of a fresh Debian 13 server, see [clean Debian server setup](debian-server-setup.md). This Pi-specific runbook remains the hardware and recovery reference.
+
 This runbook prepares the documented Raspberry Pi 5 and SSD for the shared platform. It assumes Raspberry Pi OS is
 already booting from the T5 EVO and `/dev/sda2` is the existing ext4 root filesystem.
 

@@ -1,0 +1,7 @@
+# Clean Debian server setup
+
+The Home Platform checkout provides `scripts/init-server.sh` and `scripts/setup-home-platform.sh` for a fresh Debian 13 server on amd64 or arm64. Obtain the checkout on the server, then run the scripts in that order as root. The first installs the pinned K3s and Helm versions and creates the platform storage directories. The second creates the administrator Secrets, configures the tailnet, and installs the Home Platform chart and its isolated Tailscale Operator. It does not deploy Gugum.
+
+The setup script prompts without echo for a Tailscale API access token with permission to update the tailnet policy and DNS settings and create OAuth credentials. Create a short-lived token in the Tailscale admin console and revoke it after setup; never commit it or put it in a shell command. The script preserves existing policy and tests it through the API, but existing broad grants remain in effect and must be reviewed before exposing an application. Enabling HTTPS makes certificate names visible in public certificate-transparency logs.
+
+Generated platform administrator credentials are stored in `/root/home-platform-credentials` and Kubernetes Secrets. Back them up securely outside the server; they are required for recovery. This workflow is for a clean installation, not migration of an existing release or stateful data. See the [Raspberry Pi runbook](raspberry-pi-bootstrap.md) for Pi hardware, storage and recovery guidance, and the [Tailscale runbook](tailscale-access.md) for the separate Gugum ingress and access checks.
