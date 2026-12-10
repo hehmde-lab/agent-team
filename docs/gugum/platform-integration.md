@@ -15,6 +15,8 @@ wait for both: Jobs are ordinary release resources with revision-specific names 
 on post-install hooks. The application namespace must exist or be created by Helm. Create the
 application-specific `gugum-backend-secret` beforehand.
 
+Each enabled shared service now requires explicit nonempty `clientPodSelectors` in its application infrastructure declaration. Gugum permits its backend to reach MySQL and permits its backend and frontend to reach Silo; the frontend remains necessary for the legacy media proxy. These selectors are combined with the application namespace. The platform separately permits labeled provisioning Jobs and the configured Traefik ingress pods. Kubernetes NetworkPolicies are additive, so any broad namespace exceptions or other policies can widen access; verify the complete installed policy set, pod labels and actual CNI enforcement before relying on this boundary. Pod-label selection also depends on RBAC preventing untrusted users from creating or relabeling pods.
+
 Existing credentials are reused and never automatically regenerated. If enabling another resource
 on an existing release, its required keys must already be added to the existing restricted Secret;
 the provisioning Job fails explicitly when keys are missing. MySQL passwords must be alphanumeric.
@@ -32,6 +34,8 @@ helm upgrade --install gugum "$platformRepo/helm/application" --namespace gugum 
 ```
 
 The Pi deployment script selects a published image release manifest and upgrades infrastructure, workloads and routes in the same release. The application chart renders the selected component digests; private GHCR packages require a pull Secret in the application namespace. Its default shared chart path matches this workspace; pass `-PlatformChart` if it differs. Configure the actual MagicDNS hostname as described in the [private access runbook](../home-platform/runbooks/tailscale-access.md). The Tailscale operator supplies TLS. Keep the database name and media bucket consistent with the infrastructure declaration. The frontend proxy serves `/gugum`, forwards `/gugum/api` to the backend, and forwards `/media` to Silo while preserving host, method, body and query and stripping only `/media`. No local Kind override is included; Kind requires separately supplied local routing and media origin values.
+
+Media uploads use authenticated `PUT /gugum/api/collections/{id}/memories/{id}/assets/{uuid}/upload` requests to the backend, while signed media reads continue through `/media`. The experimental gateway routes the API directly to the backend; its selected identity provider must allow this method for authorized users while Gugum still enforces collection permissions. Before rollout, verify request streaming, body-size limits, idle and total timeouts, CSRF, denied access, and a large upload over the complete ingress path. The application's elapsed-time check runs between reads and cannot interrupt a stalled read; a verified proxy or container timeout is also required. The checked-in chart does not establish those runtime properties; avoid proxy buffering of multi-gigabyte uploads and do not assume chart rendering proves them. Earlier pending direct uploads must be sent again through the new API; their old S3 uploads cannot be completed.
 
 The Pi now uses the shared application chart for Gugum and the shared platform chart for platform services.
 Its single `platform-values.yaml` uses `hehmde-pi.local`, disables Tailscale ingress by default, and references

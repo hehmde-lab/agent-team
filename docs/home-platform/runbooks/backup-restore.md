@@ -12,6 +12,12 @@ metadata are not backups.
 - Keep recovery/encryption keys separately from the backup media.
 - Test restoration into isolated namespaces at least quarterly and after changing tooling.
 
+## K3s datastore and Secret-encryption recovery
+
+Record the actual datastore type first: single-server K3s commonly uses SQLite, while embedded etcd and external databases require different backup and restore procedures. Follow the [K3s datastore backup guide](https://docs.k3s.io/datastore/backup-restore) for the actual configuration; do not assume an etcd snapshot covers SQLite or application MySQL/Silo data. Capture a consistent datastore recovery point with its matching `/var/lib/rancher/k3s/server/token`, server configuration and `/var/lib/rancher/k3s/server/cred/encryption-config.json`. The token and encryption configuration contain sensitive recovery material: store encrypted off host with restricted access, never print or commit them, and retain the matching key versions for every retained datastore backup. Test restoration in an isolated environment before depending on it.
+
+Fresh installs enable K3s Secret encryption; this protects Kubernetes Secret values in the datastore, not host-root access, mounted Secrets, application data, or plaintext exports and backups. `k3s secrets-encrypt status` reports provider/rotation state but does not prove all historical records were rewritten. For key rotation or an existing installation, take a verified recovery point first and follow the version-specific [K3s encryption procedure](https://docs.k3s.io/cli/secrets-encrypt); do not remove old keys or discard matching recovery material until the documented rotation and isolated restore checks have succeeded. No live encryption, rotation or restore has been verified by this repository change.
+
 ## Gugum restore verification
 
 A Gugum recovery test must verify:

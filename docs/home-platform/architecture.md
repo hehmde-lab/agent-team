@@ -1,5 +1,7 @@
 # Home platform architecture
 
+> The optional authorization gateway in `helm/home-platform` is experimental and not yet verified on a cluster. For the selected Tailscale HTTPS mode, TLS terminates at the Tailscale ingress and Traefik's HTTP entrypoint must be isolated; clients need tailnet access, including on the LAN. The chart guide specifies identity, RBAC, isolation and verification requirements. Existing deployed routing described below is unchanged until the fresh installation is completed and tested.
+
 This is the canonical architecture for the reusable home-server platform that hosts Gugum and may later host other
 family services. Application repositories contain their workloads and the manifests that consume this platform;
 shared host, database, object-storage, and cluster infrastructure belongs here.
@@ -8,8 +10,8 @@ The new service-owned infrastructure declaration is described in
 [service-infrastructure-proposal.md](service-infrastructure-proposal.md). Fresh-install chart support
 is present; migration of existing releases has not yet been validated.
 
-The proposed shared identity and authorization gateway is described in
-[authorization-implementation-design.md](authorization-implementation-design.md); it is not yet implemented.
+The shared identity and authorization gateway design is described in
+[authorization-implementation-design.md](authorization-implementation-design.md); its implementation remains experimental.
 
 The Helm chart implements the initial shared-service topology. An application is usable only after the platform
 chart and that application's consumption manifests have both been applied.
@@ -92,6 +94,7 @@ paths and filesystem UUIDs when a separate filesystem is introduced.
 
 - Use a pinned ARM64 K3s release in single-server mode. Protect the administrator kubeconfig as a root-equivalent
   credential.
+- Fresh installs are configured to enable Kubernetes Secret encryption at first K3s startup using `secretbox`. This is a new bootstrap requirement, not a claim about the existing Pi. Existing installations require a separately planned migration and verified recovery; see [backup and restore](runbooks/backup-restore.md).
 - Use the Traefik controller bundled with the pinned K3s release. The community `ingress-nginx` project was retired
   in 2026 and is not a suitable foundation for a new long-lived platform.
 - Platform ingress resources select the `traefik` ingress class. Platform-owned path routing may use Traefik
@@ -181,6 +184,12 @@ downloads; Gugum production uses a private Tailscale Ingress and its frontend pr
 
 Network policies should allow application workloads to reach only the required platform service ports and should
 restrict database and administrative endpoints from the LAN.
+
+The application chart requires workload-label selectors for each enabled shared service. Platform policies allow labeled provisioning Jobs and configured Traefik ingress pods rather than all platform pods; explicit namespace-wide client exceptions remain possible and widen access. Policies are additive, and selectors do not stop an identity with permission to create or relabel pods from impersonating an allowed workload. Verify RBAC, the complete installed policy set, CNI enforcement, service routing and required provisioning, gateway and application flows before relying on isolation. Helm rendering alone does not verify these properties.
+
+Provisioning Jobs use the `home-platform.hehmde.dev/mysql-client` or `home-platform.hehmde.dev/silo-client` label. Silo ingress allows the configured `networkPolicy.siloIngressPodSelector` in `siloIngressNamespaces`; check that selector against the installed controller. The application and shared-service policies must be deployed as a coordinated change: make sure every application supplies selectors and its narrow policies exist before removing an old broad allowance, and account for old policies that remain additive until removed. Rehearse the rollout and recovery on an isolated cluster before applying it to an existing installation. The Silo console has no general pod ingress allowance; verify the administrative port-forward procedure in the target environment.
+
+Application, MySQL and Silo pods disable automatic service-account token mounting; provisioning Jobs retain their required tokens. Silo drops all capabilities and uses RuntimeDefault seccomp, while its ownership-fixing init container retains the capability needed to change ownership. MySQL and the Gugum Java and NGINX workloads remain non-root hardening exceptions pending image-specific startup and writable-path verification. These chart settings are not evidence of live runtime enforcement.
 
 ## Shared MySQL requirements
 

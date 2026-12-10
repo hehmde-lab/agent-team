@@ -1,5 +1,7 @@
 # Central user management design
 
+> The LLDAP/Authelia proposal below has been superseded by the user's choice of authentik with Traefik ForwardAuth. Implementation is in progress and remains experimental: the platform chart has opt-in authentik, PostgreSQL and directory proxy resources; Gugum uses identity headers, subject-based grants and a manager-only directory lookup. Bootstrap, directory credentials and CA, access policy, and live security enforcement require operator configuration and validation. Do not use the older LLDAP steps as deployment instructions.
+
 Status: proposed, not implemented. This builds on the experimental gateway and Tailscale HTTPS mode; it does not establish that the gateway is secure or deployed. Home Platform owns identity lifecycle and coarse application entitlements. Gugum owns collection permissions, ownership, and audit history. A user is created once in the platform; Gugum never asks an administrator to create or link an account.
 
 ## Components and administration

@@ -125,14 +125,16 @@ sudo reboot
 
 ## Install the pinned K3s baseline
 
-The initial tested target is K3s `v1.36.1+k3s1`, including its bundled Traefik controller. Review the K3s security
-and compatibility notes before deliberately changing this pin.
+The target is K3s `v1.36.1+k3s1`, including its bundled Traefik controller. The following command is for the first installation on a fresh server only; do not run it to modify an existing K3s server or migrate existing data. Review the K3s security and compatibility notes before deliberately changing this pin. The encryption settings below have not been verified on a live installation.
 
 ```bash
 curl -sfL https://get.k3s.io | \
   INSTALL_K3S_VERSION='v1.36.1+k3s1' \
-  sh -s - server --write-kubeconfig-mode 0600 --tls-san hehmde-pi.local
+  sh -s - server --write-kubeconfig-mode 0600 --tls-san hehmde-pi.local \
+    --secrets-encryption --secrets-encryption-provider secretbox
 ```
+
+Before creating platform Secrets, confirm K3s reports encryption enabled and an active `secretbox` key with `sudo k3s secrets-encrypt status`; do not print the encryption configuration or keys. This status alone does not establish that historical records from an existing datastore were encrypted. Back up the matching K3s server token and encryption configuration securely with the datastore recovery point, then test restoration on an isolated system. See [backup and restore](backup-restore.md). Existing K3s installations need a separately reviewed migration and recovery plan; do not enable, rotate, restart or re-encrypt them using this fresh-install procedure.
 
 Configure `kubectl` for the administrator, then label the single storage node:
 

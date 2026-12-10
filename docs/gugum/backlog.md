@@ -24,7 +24,7 @@ Acceptance criteria:
 
 ## Media reliability
 
-- Add retry, cancel, and scheduled reconciliation for stale `PENDING_UPLOAD` assets. Reconcile database records with Silo, complete successfully uploaded objects where safe, and remove expired orphaned metadata and objects.
+- Add upload retry and cancellation. Design durable ownership or a journal for upload attempts, then reconcile and safely remove orphan objects left by crashes, failed database commits or failed cleanup; preserve legacy pending records and avoid racing active or committed uploads.
 - Let a user retry a failed media download without leaving the memory view, with a clear error message when the signed URL has expired or the request fails.
 - 0.0 MB = show kbs
 

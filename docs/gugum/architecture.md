@@ -2,6 +2,10 @@
 
 This document describes the implemented system as of the current repository state. Read it before making a cross-cutting change; use [user stories](user-stories.md) for accepted behaviour and [the backlog](backlog.md) for deliberately unfinished work.
 
+## Platform authorization implementation in progress
+
+The experimental `platform` Spring profile accepts a gateway-provided authentik UID and groups, rejects missing or malformed identities, and creates an internal user reference on first access. The platform grants entry and the `gugum-admins` group determines the application OWNER role; Gugum checks collection permissions and signed-media issuance by stable subject. A manager-only directory lookup supports granting a platform user access before first login, provided its scoped credential and TLS trust are configured. CSRF and exact-origin checks protect unsafe API calls. The local profile continues using bearer tokens. Existing email-based grants and owners are not automatically migrated. The platform profile must not be exposed until gateway policy, header sanitization and direct-access restrictions are enforced and verified. The gateway and its cluster rollout remain experimental; older deployment and login descriptions below refer to the existing installation or local profile.
+
 ## Product scope and non-negotiable rules
 
 Gugum is a self-hosted family-memory service. The current release is for one family, while keeping family ownership explicit enough for future multi-family work.
@@ -18,13 +22,13 @@ Gugum is a self-hosted family-memory service. The current release is for one fam
 
 ```text
 React + Vite browser UI
-  |  /api requests (Vite proxy in development)
+  |  /api requests and bounded media uploads (Vite proxy in development)
   v
 Spring Boot API ────────────────> MySQL
   |
-  | authorizes, then creates 15-minute signed S3 URLs
+  | stores uploaded media and creates 15-minute signed S3 read URLs
   v
-Silo S3 API <──── direct browser PUT / GET ──── browser
+Silo S3 API <──── signed browser GET ─────────── browser
   |
   v
 node-local persistent disk
@@ -81,26 +85,26 @@ memory     1 ── * memory_asset
 
 - `albums` holds collection, name, optional description, creator, time, and a system-album marker. Every collection has one persisted **Спогади без альбому** system album; it is exposed by the API as the stable special album ID `0` (`NO_ALBUM_ID`) while its real database ID preserves the memory foreign key. An album always inherits its collection permissions.
 - `memories` holds collection, title, optional description, creator email/role, and time. `memory_albums` holds memberships, so one memory can appear in several named albums without duplicating its assets or Silo objects. A memory with no named membership is assigned only to the system no-album relation.
-- `memory_assets` holds the object key, original filename, declared and uploaded media details, status, and time. Its server-generated key is `families/single/memories/{memoryId}/{assetId}`.
+- `memory_assets` holds the object key, original filename, declared and uploaded media details, status, and time. New pending keys are server-generated under `families/single/memories/{memoryId}/{assetId}` with a managed marker; successful uploads use a fresh server-only final key.
 - Asset status is either `PENDING_UPLOAD` or `READY`.
 
-Flyway migrations currently progress from `V1` through `V12`: initial memories; users/audit fields; assets; collections/grants; albums and `memories.album_id`; required album assignment with a legacy album for existing memories; optional memory descriptions; the persisted system no-album marker/backfill; `memory_albums` for multiple album memberships; deleted-memory audit and retention fields; persisted small/medium preview keys plus their processing state; and composite indexes for bounded active/deleted feeds, album memberships, and ready-asset lookup.
+Flyway migrations currently progress from `V1` through `V14`: initial memories; users/audit fields; assets; collections/grants; albums and `memories.album_id`; required album assignment with a legacy album for existing memories; optional memory descriptions; the persisted system no-album marker/backfill; `memory_albums` for multiple album memberships; deleted-memory audit and retention fields; persisted small/medium preview keys plus their processing state; composite feed indexes; and external identity subjects for users, collections and grants.
 
 ## Media upload, viewing, and deletion lifecycle
 
-Only `image/*` and `video/*` MIME types are accepted. The maximum configured declared size is `GUGUM_MEDIA_MAX_UPLOAD_BYTES`, default **5 GiB**.
+Only `image/*` and `video/*` MIME types are accepted. The maximum configured upload size is `GUGUM_MEDIA_MAX_UPLOAD_BYTES`, default **5 GiB**.
 
 1. The UI creates a memory through the backend.
-2. It calls the asset-initiation endpoint with filename, MIME type, and size. The backend creates a `PENDING_UPLOAD` record and returns a 15-minute signed `PUT` URL.
-3. The browser uploads directly to the Silo host. It never receives Silo credentials.
-4. The UI calls the completion endpoint. The backend `stat`s the object, verifies the expected byte count, and marks the asset `READY`.
-5. Completion enqueues a bounded background preview job and returns immediately. By default, two FFmpeg jobs run concurrently (configurable from one to four) to create private 480px and 1280px WebP variants or video posters, which are stored under server-generated keys with their processing state. Existing ready assets are retried/backfilled in equally bounded batches on a configurable interval.
+2. It calls the asset-initiation endpoint with filename, MIME type, and size. The backend creates a `PENDING_UPLOAD` record and returns the authenticated API upload path.
+3. The browser sends the file to the backend. The backend requires an exact `Content-Length`, bounds the stream to the declared size and configured maximum, and writes a new server-only object key. Three uploads can run concurrently per backend instance; further uploads receive a retryable capacity error. The browser never receives Silo credentials or a write URL.
+4. After a successful write and length validation, the backend marks the asset `READY`. The existing completion endpoint verifies that state; it no longer promotes direct S3 uploads. Existing pending assets can be uploaded again through the new API, but previously issued direct-upload URLs cannot be completed through it.
+5. A successful upload enqueues a bounded background preview job after its transaction commits. By default, two FFmpeg jobs run concurrently (configurable from one to four) to create private 480px and 1280px WebP variants or video posters, which are stored under server-generated keys with their processing state. Existing ready assets are retried/backfilled in equally bounded batches on a configurable interval.
 6. Album cards, feeds, adjacent-memory decoration, and deleted-memory cards use the signed small preview URL when it is ready. A missing or failed preview renders a neutral placeholder; it does not prevent opening the original media.
 7. `GET /api/collections/{id}/memories/{memoryId}` returns focused-memory details with a signed original URL and, when ready, the selected asset's signed small preview URL or video poster. The browser displays an image preview while its original loads, then replaces it; browse endpoints contain no original-media URL.
 
-For a multi-file addition, the browser runs each file's create, signed-upload, and completion lifecycle independently, with at most three files in flight at once. This shortens batch uploads without allowing an unbounded number of concurrent Silo transfers; a failure stops scheduling any further files while already-started transfers finish normally.
+For a multi-file addition, the browser runs each file's create, authenticated-upload, and completion lifecycle independently, with at most three files in flight at once. This shortens batch uploads without allowing an unbounded number of concurrent Silo transfers; a failure stops scheduling any further files while already-started transfers finish normally.
 
-`PENDING_UPLOAD` is not automatically synchronized with Silo. A failed upload, closed browser, or failed completion can therefore leave stale metadata or an orphan object; reconciliation is intentionally tracked in the backlog.
+New pending assets carry a managed marker. An hourly job removes up to 100 marked pending records older than 24 hours, rechecking each record under the same database row lock used by uploads; it does not delete legacy pending records or stored objects. Failed uploads also receive best-effort object cleanup, but interrupted processes, failed database commits or failed cleanup can leave orphan objects. Safe object reconciliation requires durable ownership information for upload attempts and remains in the backlog. Previously issued direct-upload URLs can remain usable until they expire, including for older objects; deployment should allow those URLs to expire before relying on the new write boundary.
 
 Deleting an active memory requires `CONTRIBUTE` and is recoverable: the backend records the deletion actor and time, sets a seven-day purge deadline, and excludes the memory from active collection queries without deleting metadata, album memberships, or Silo objects. Contributors can list the collection's deleted memories, restore one or many with their existing memberships, or permanently delete them. Permanent deletion removes every known Silo object before deleting asset metadata, album relations, and the memory record; a storage failure leaves metadata available for retry. An hourly scheduled cleanup applies the same permanent-deletion path after the retention deadline.
 
@@ -152,8 +156,9 @@ All endpoints except health and login require `Authorization: Bearer <token>`.
 | `GET` | `/api/collections/{id}/memories/deleted` | `CONTRIBUTE` | List recoverable deleted memories and their purge deadlines. |
 | `POST` | `/api/collections/{id}/memories/deleted/{memoryId}/restore` | `CONTRIBUTE` | Restore a deleted memory with its album memberships. |
 | `DELETE` | `/api/collections/{id}/memories/deleted/{memoryId}` | `CONTRIBUTE` | Permanently remove a deleted memory and its media. |
-| `POST` | `/api/collections/{id}/memories/{memoryId}/assets` | `CONTRIBUTE` | Create pending asset and signed upload URL. |
-| `POST` | `/api/collections/{id}/memories/{memoryId}/assets/{assetId}/complete` | `CONTRIBUTE` | Validate object and mark asset ready. |
+| `POST` | `/api/collections/{id}/memories/{memoryId}/assets` | `CONTRIBUTE` | Create a pending asset and return its API upload path. |
+| `PUT` | `/api/collections/{id}/memories/{memoryId}/assets/{assetId}/upload` | `CONTRIBUTE` | Stream the exact declared number of bytes and mark the asset ready. |
+| `POST` | `/api/collections/{id}/memories/{memoryId}/assets/{assetId}/complete` | `CONTRIBUTE` | Confirm an uploaded asset is ready. |
 | `GET` | `/api/collections/{id}/memories/{memoryId}/assets/{assetId}/download-url` | `VIEW` | Issue a fresh signed download URL. |
 | `POST` | `/api/collections/{id}/memories/download-archive` | `VIEW` | Stream all ready assets from selected memories as one ZIP download. |
 
@@ -173,11 +178,12 @@ The defaults in `application.properties` use an in-memory H2 database. The `k8s`
 | `GUGUM_MEDIA_PUBLIC_PATH_PREFIX` | Browser-facing media route prepended after signing; `/media` for the shared origin, empty for direct local Compose Silo. The ingress removes this prefix before Silo validates the signature. |
 | `GUGUM_MEDIA_ACCESS_KEY`, `GUGUM_MEDIA_SECRET_KEY` | Restricted credentials for the private `gugum-media` bucket. Kubernetes reads them from `gugum-platform-secret`; platform root credentials are never supplied to Gugum. |
 | `GUGUM_MEDIA_BUCKET` | Private bucket, default `gugum-media`. |
-| `GUGUM_MEDIA_URL_EXPIRY_SECONDS` | Lifetime for signed upload, preview, original-view, and download URLs; default 900 seconds. Each URL response reports its issued expiry. |
-| `GUGUM_MEDIA_MAX_UPLOAD_BYTES` | Maximum declared media size, default 5 GiB. |
+| `GUGUM_MEDIA_URL_EXPIRY_SECONDS` | Lifetime for signed preview, original-view, and download URLs; default 900 seconds. Each URL response reports its issued expiry. |
+| `GUGUM_MEDIA_MAX_UPLOAD_BYTES` | Maximum media upload size, default 5 GiB. |
+| `APP_MEDIA_PENDING_CLEANUP_INTERVAL_MS` | Delay between managed pending-asset cleanup runs, default one hour; retention is 24 hours and each run processes at most 100 records. |
 | `GUGUM_DELETED_MEMORY_CLEANUP_INTERVAL_MS` | Interval between expired-memory cleanup runs, default one hour. |
 | `GUGUM_MEMORY_PREVIEW_FEED_MAX_SIZE` | Maximum All memories preview descriptors returned by one chunk, default 60. |
-| `GUGUM_HTTP_COMPRESSION_MIN_RESPONSE_SIZE` | Minimum JSON response size in bytes before HTTP compression, default 2,048. Media remains served directly by Silo. |
+| `GUGUM_HTTP_COMPRESSION_MIN_RESPONSE_SIZE` | Minimum JSON response size in bytes before HTTP compression, default 2,048. Media reads remain served directly by Silo. |
 | `GUGUM_MEDIA_PREVIEW_MAX_SOURCE_BYTES` | Largest original accepted by the bounded preview worker, default 1 GiB. Larger originals remain available without a browse preview. |
 | `GUGUM_MEDIA_PREVIEW_TIMEOUT_SECONDS` | FFmpeg timeout for one preview variant, default 60 seconds. |
 | `GUGUM_MEDIA_PREVIEW_WORKER_COUNT` | Concurrent FFmpeg preview jobs, clamped from 1 to 4; default 2. The Helm backend defaults reserve 512 MiB and allow 1 GiB for preview processing. |
@@ -233,7 +239,7 @@ shared-service versions, ingress infrastructure, and backup procedures.
 
 The following are deliberately incomplete and should be considered before expanding adjacent functionality:
 
-- There is no reconciliation, retry, cancellation, or expiry cleanup for `PENDING_UPLOAD` assets.
+- Upload retry/cancellation and orphan-object reconciliation remain incomplete; expiry cleanup covers only newly managed pending records.
 - A contributor cannot delete a single asset from a memory; only the whole memory can be deleted.
 - The frontend has no retry for an expired/failed signed download URL even though the backend endpoint exists.
 - There is no refresh-token/session renewal, automated application-aware restore verification, or multi-family

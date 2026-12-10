@@ -1,6 +1,6 @@
 # Platform authorization: fresh-install implementation design
 
-Status: proposed, not implemented or deployed. This is the concrete design for a new cluster; it replaces the migration approach in [authorization-proposal.md](authorization-proposal.md). Existing data must still be backed up before a cluster rebuild. The design assumes the operator can provide a domain and DNS control; names below are examples.
+Status: implementation in progress, experimental and not deployed. The initial design below assumes an operator-controlled domain and DNS. For now the user has chosen a Tailscale `ts.net` domain instead: the experimental Home Platform chart offers a Tailscale HTTPS ingress to Traefik and same-host `/authelia` portal. Tailscale terminates TLS; clients need tailnet access, and Traefik's HTTP entrypoint must be isolated from untrusted sources. See `home-platform/helm/home-platform/AUTHORIZATION.md` for the actual mode and outstanding verification. The original TCP and custom-domain option remains described below. Existing data must still be backed up before a cluster rebuild.
 
 ## Components and traffic
 
@@ -39,7 +39,7 @@ The current frontend stores a Gugum bearer session and backend disables CSRF. Re
 
 ## Repository work and fresh bootstrap
 
-1. **home-platform:** add platform-owned Authelia, Redis, TLS and gateway chart resources; provision the dedicated MySQL database/account and external Secrets. Extend the reusable application chart's route contract with platform-admin-owned policy selection and mandatory gateway middleware; reject direct Tailscale ingress and unapproved exceptions. Add admission/RBAC and enforceable network policies. Pin and document component versions, credentials and recovery. Update local Kind and deployment/test scripts.
+1. **home-platform:** add platform-owned Authelia, Redis, TLS and gateway resources to the existing `helm/home-platform` chart; provision the dedicated MySQL database/account and external Secrets. Extend the reusable application chart's route contract with platform-admin-owned policy selection and mandatory gateway middleware; reject direct Tailscale ingress and unapproved exceptions. Add admission/RBAC and enforceable network policies. Pin and document component versions, credentials and recovery. Update local Kind and deployment/test scripts.
 2. **Gugum:** replace application auth with the trusted platform principal contract for Kubernetes, implement explicit subject mapping and CSRF as above, update frontend session handling, routing, signed-origin configuration and tests. Coordinate public route and header names with the platform chart.
 3. **New cluster:** configure domain, DNS-01 credential and DNS views; install pinned K3s and platform secrets, MySQL/Silo, Redis, Authelia and TLS; enroll the administrator and family users; install policy and admission before any app route; install Gugum and bootstrap the owner mapping; run end-to-end acceptance before use. Restore retained data only from verified backups. Provide a documented console/kubeconfig recovery procedure that does not create a fail-open public route.
 

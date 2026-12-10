@@ -18,6 +18,10 @@ shared infrastructure, chart implementation, and manually dispatched application
 a rehearsed Helm ownership migration; rendering alone does not verify cluster behavior. The Pi now uses both
 canonical charts after a staged ownership transfer and recovery of resources removed during that transfer.
 
+## Authorization implementation in progress
+
+The fresh-install authorization work adds an optional gateway to the Home Platform chart and a Gugum platform identity profile. The selected authentik path is being implemented with Traefik ForwardAuth and a dedicated PostgreSQL store; the earlier Authelia design is superseded for this deployment. Tailscale HTTPS mode uses one `ts.net` hostname and terminates TLS before Traefik; all clients, including on the LAN, require tailnet access. Direct access to Traefik's HTTP entrypoint must be blocked. The gateway is experimental and has not been validated on a cluster; do not treat proxy identity as a security boundary until the required admission, RBAC, routing and network controls have been verified. The previous deployment description above reflects the existing installation, not a completed rollout. See `home-platform/helm/home-platform/AUTHORIZATION.md` for the implementation's current requirements and gaps.
+
 ## Details
 
 - [Gugum project instructions](gugum/instructions.md)

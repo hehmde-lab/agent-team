@@ -21,11 +21,17 @@ components:
 #   provisionerServiceAccountName: example-provisioner
 #   database:
 #     enabled: true
+#     clientPodSelectors:
+#       - app.kubernetes.io/name: example
+#         app.kubernetes.io/component: api
 #     name: example_db
 #     username: example_user
 #     collation: utf8mb4_0900_ai_ci
 #   media:
 #     enabled: true
+#     clientPodSelectors:
+#       - app.kubernetes.io/name: example
+#         app.kubernetes.io/component: api
 #     bucket: example-media
 #     policyName: example-media
 #     quota: 10GB
