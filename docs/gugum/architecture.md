@@ -169,9 +169,7 @@ The defaults in `application.properties` use an in-memory H2 database. The `k8s`
 | `GUGUM_JWT_TTL_SECONDS` | Access-token lifetime; default 3600. |
 | `GUGUM_BOOTSTRAP_OWNER_EMAIL`, `GUGUM_BOOTSTRAP_OWNER_PASSWORD` | Initial owner account values. |
 | `GUGUM_MEDIA_S3_ENDPOINT` | Backend-reachable Silo endpoint, for example internal service DNS. |
-| `GUGUM_MEDIA_PUBLIC_ENDPOINT` | Default browser origin for signing Silo URLs when no request-specific origin list is configured or no request is active. |
-| `GUGUM_MEDIA_PUBLIC_ENDPOINTS` | Comma-separated allowed browser origins. The backend matches the request Host to a configured authority and signs for that origin. |
-| `GUGUM_MEDIA_ADDITIONAL_PUBLIC_ENDPOINT` | Optional additional allowed origin, used by the deployment script for the Tailscale HTTPS hostname. |
+| `GUGUM_MEDIA_PUBLIC_ENDPOINTS` | Ordered, comma-separated allowed browser origins. The backend matches the request Host to a configured authority; the first origin is the fallback outside an HTTP request. |
 | `GUGUM_MEDIA_PUBLIC_PATH_PREFIX` | Browser-facing media route prepended after signing; `/media` for the shared origin, empty for direct local Compose Silo. The ingress removes this prefix before Silo validates the signature. |
 | `GUGUM_MEDIA_ACCESS_KEY`, `GUGUM_MEDIA_SECRET_KEY` | Restricted credentials for the private `gugum-media` bucket. Kubernetes reads them from `gugum-platform-secret`; platform root credentials are never supplied to Gugum. |
 | `GUGUM_MEDIA_BUCKET` | Private bucket, default `gugum-media`. |

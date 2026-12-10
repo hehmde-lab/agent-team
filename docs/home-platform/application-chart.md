@@ -52,3 +52,6 @@ When Tailscale ingress is enabled, `tailscaleIngress.endpointConfigMap` and `end
 configured ConfigMap and its public-origin key. The chart fills that key with `https://` plus the
 configured FQDN; an explicitly supplied nonempty value must match. With Tailscale ingress disabled,
 the ConfigMap values are used unchanged, allowing a separate local origin.
+Alternatively, set `endpointListKey` instead of `endpointKey` to append the Tailscale HTTPS origin
+to an existing comma-separated list in that ConfigMap. The first configured origin stays first; the
+chart avoids appending the same origin twice. This supports local and Tailscale access together.
