@@ -5,7 +5,7 @@ description: Coordinate nontrivial Hehmde Lab engineering work through the coord
 
 # Coordinate Hehmde Lab work
 
-Follow the applicable AGENTS.md routing triggers and higher-priority instructions. Use hehmde-task-context to establish the objective, repository boundaries, existing changes, dependencies, and acceptance criteria. For nontrivial infrastructure work, delegate to the devops agent when available and permitted; if it cannot be used, explain why and handle the work directly or assign another suitable agent. Do not recursively delegate a coordinator's own assessment to another coordinator.
+Follow the applicable AGENTS.md routing triggers and higher-priority instructions. Use hehmde-task-context to establish the objective, repository boundaries, existing changes, dependencies, and acceptance criteria. Always consider the security implications of changes; use hehmde-security when application, infrastructure, deployment, or access boundaries are affected, and include relevant security requirements and verification in delegate handoffs. For nontrivial infrastructure work, delegate to the devops agent when available and permitted; if it cannot be used, explain why and handle the work directly or assign another suitable agent. Do not recursively delegate a coordinator's own assessment to another coordinator.
 
 Assign each delegate a concrete outcome, file ownership, relevant contracts, constraints, and expected checks. Tell editing delegates they share the workspace and must preserve others' changes. Use hehmde-agent-handoff for handoff details and overlap; coordinate dependencies and reconcile changes without assuming that delegation authorizes external actions.
 
