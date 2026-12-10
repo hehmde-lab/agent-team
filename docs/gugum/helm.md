@@ -5,9 +5,9 @@ Existing platform releases require a tested ownership migration before upgrading
 
 ## Deploy a versioned release to the Raspberry Pi
 
-The application image workflow builds the frontend and backend for Linux ARM64 and records their exact
+Run the Home Platform **Publish application images** workflow manually and select `gugum`. It builds the frontend and backend for Linux ARM64 and records their exact
 image digests in a release manifest. Wait for the workflow to succeed and review its scan reports before
-deploying. Download the `release-manifest` Actions artifact (`release.json`) from the chosen run, then run:
+deploying. Download the `release-manifest` Actions artifact (`release.json`) from the chosen Home Platform run, then run:
 
 ```powershell
 .\scripts\deploy-pi.ps1 -ReleaseManifest C:\path\to\release.json -TailscaleFqdn gugum.<tailnet>.ts.net

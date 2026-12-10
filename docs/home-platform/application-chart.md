@@ -23,14 +23,20 @@ currently owned by another release. Do not assume `--take-ownership` keeps an ol
 deleting a resource in its stored manifest. The chart has not been validated against a live cluster.
 
 
-The shared application image workflow reads the caller's `platform-values.yaml`. By default each
+The manually dispatched Home Platform application image workflow reads the selected application's `platform-values.yaml`. By default each
 component builds from `./<component>` using `./<component>/Dockerfile`. Optional `build.context` and
 `build.dockerfile` override these paths; `build.enabled: false` explicitly excludes a prebuilt image.
 Buildable component repositories must be `ghcr.io/<owner>/<application-repository>/<component>`.
 The workflow validates paths, builds ARM64 candidates, scans the exact digests, and publishes a release
-manifest for the complete successful build. The application caller grants `contents: read` and
-`packages: write` and pins the shared workflow to a reviewed commit. Private reusable workflows and GHCR
-packages require the appropriate GitHub access settings. Candidate tags are not release approval.
+manifest for the complete successful build. In Home Platform's Actions, run **Publish application images**
+and select the project. The current allowlist maps `gugum` to `hehmde-lab/gugum` on `main`; adding a
+project requires a reviewed workflow change. Configure the Home Platform Actions secret
+`APPLICATION_SOURCE_TOKEN` with read-only contents access to the allowed application repositories. Set
+the Actions variable `GHCR_USERNAME` and secret `GHCR_PUSH_TOKEN` to a registry identity with read and
+write access to the selected application's GHCR packages. A classic personal access token requires
+`read:packages` and `write:packages` scopes and an account authorized for those packages. Do not store
+tokens in values. The workflow resolves the application commit once and builds every component at that
+commit. Candidate tags are not release approval.
 
 Use `image.digest: sha256:...` to deploy an immutable image digest; it takes precedence over `image.tag`.
 A release manifest records a matching set of application component digests. Retain both the manifest and

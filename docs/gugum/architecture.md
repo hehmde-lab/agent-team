@@ -224,7 +224,7 @@ shared-service versions, ingress infrastructure, and backup procedures.
 - A standalone Tailscale Ingress exposes the frontend at `https://gugum.<tailnet>.ts.net` with `/gugum`, `/gugum/api`, and `/media`. The frontend proxy removes `/media` before forwarding to MinIO and preserves the host, method, body, and query needed for signatures. The ingress has no Funnel enabled.
 - Local Kind host ports remain `8080` and `8443` when configured by the platform.
 - Local Kind deployments require separately supplied values for their browser origin and Traefik routes; no Kind override is included.
-- A shared GitHub Actions workflow builds and scans both ARM64 application images from components in
+- An operator manually runs the Home Platform GitHub Actions workflow to build and scan both ARM64 application images from components in
   `platform-values.yaml`. The Pi deployment script installs the exact digest pair recorded in a selected
   release manifest; the Pi pulls the images from GHCR. For Kind, supply a suitable local values override
   and compatible images, then wait for both rollouts before browser verification.
