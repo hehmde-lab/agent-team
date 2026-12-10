@@ -8,6 +8,8 @@ For each nontrivial Hehmde Lab engineering task, delegate initial assessment and
 
 For nontrivial infrastructure work, including Docker images, CI/CD, Kubernetes, Helm, deployment, and platform operations, the coordinator must delegate that work to the `devops` agent when available and permitted. If DevOps cannot be used, explain why and handle the work directly or assign another suitable agent.
 
+For nontrivial Java backend work, the coordinator should delegate implementation to the `backend-java` agent when available and permitted. If it cannot be used, explain why and handle the work directly or assign another suitable agent.
+
 The coordinator follows `hehmde-coordination` for delegation, ownership, integration, and verification.
 
 For now, after completing and verifying a task, the coordinator commits its task changes and pushes them to `main` in each affected repository. Include only changes made for the task; preserve unrelated existing work. Follow applicable permissions and any more specific user instruction. If required checks fail, the changes cannot be safely isolated, or the push cannot be completed without rewriting history, do not push; explain the blocker and report the state of the work.
