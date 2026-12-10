@@ -10,7 +10,7 @@ image digests in a release manifest. Wait for the workflow to succeed and review
 deploying. Download the `release-manifest` Actions artifact (`release.json`) from the chosen Home Platform run, then run:
 
 ```powershell
-.\scripts\deploy-pi.ps1 -ReleaseManifest C:\path\to\release.json -TailscaleFqdn gugum.<tailnet>.ts.net
+.\scripts\deploy-pi.ps1 -ReleaseManifest C:\path\to\release.json -TailscaleFqdn gugum.<tailnet>.ts.net -ValuesFile .\platform-values-pi.yaml
 ```
 
 The manifest is also stored durably in `ghcr.io/hehmde-lab/gugum/release:run-<run-id>-<attempt>`.
@@ -24,7 +24,11 @@ with the digest-aware application chart. Pass `-PlatformChart` or `-Kubeconfig` 
 It validates the manifest, upgrades the release using its exact backend and frontend digests, and waits
 for both rollouts. The Pi must be able to pull the images from GHCR. If packages are private, create a
 registry pull Secret in the `gugum` namespace and refer to it using `imagePullSecrets` in a non-secret
-values override passed with `-ValuesFile`. Do not put registry credentials in values. To roll back, deploy an earlier complete
+values override passed with `-ValuesFile`. The Pi override `platform-values-pi.yaml` also references a separate
+`ghcr-pull` Secret in the `platform` namespace for the application chart's provisioning Jobs. Both Secrets
+must be created and rotated separately. Do not put registry credentials in values. The existing Pi releases
+still use their transition charts; do not use the shared chart deployment command against them until the Helm
+ownership migration has been rehearsed. To roll back, deploy an earlier complete
 release manifest and retain its referenced images.
 
 ## Install
