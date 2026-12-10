@@ -26,7 +26,7 @@ chart and that application's consumption manifests have both been applied.
 ## Goals and boundaries
 
 - Run several low-traffic family services on one Raspberry Pi without deploying a database and object store per app.
-- Provide one platform-managed MySQL instance and one platform-managed MinIO instance.
+- Provide one platform-managed MySQL instance and one platform-managed Silo object store.
 - Isolate applications through databases, database users, buckets, restricted object-store accounts, Kubernetes
   namespaces, and network policy rather than by sharing schemas or storage credentials.
 - Keep persistent state on locally attached SSD storage and keep application containers replaceable.
@@ -101,13 +101,13 @@ paths and filesystem UUIDs when a separate filesystem is introduced.
 
 ## Storage model
 
-The initial platform keeps the existing single ext4 root filesystem. MySQL and MinIO use separate directories rather
+The initial platform keeps the existing single ext4 root filesystem. MySQL and Silo use separate directories rather
 than separate partitions:
 
 ```text
 /dev/sda2 (ext4, mounted at /)
 ├── /var/lib/platform/mysql
-├── /var/lib/platform/minio  # retained legacy MinIO data; not mounted by Silo
+├── /var/lib/platform/minio  # retired directory; residual internal metadata may remain
 └── /var/lib/platform/silo   # active Silo data
 ```
 
@@ -115,8 +115,8 @@ than separate partitions:
 directories in the initial design, even though Kubernetes mounts them into containers. No additional `/etc/fstab`
 entries are required.
 
-This layout avoids a risky offline shrink of the working root filesystem and lets MySQL and MinIO share unused
-capacity. Its trade-off is the absence of a hard filesystem boundary: MinIO, MySQL, container images, logs, or a
+This layout avoids a risky offline shrink of the working root filesystem and lets MySQL and Silo share unused
+capacity. Its trade-off is the absence of a hard filesystem boundary: Silo, MySQL, container images, logs, or a
 runaway process can consume space needed by the others.
 
 ### Capacity safeguards
@@ -140,8 +140,8 @@ sudo install -d -m 0755 /var/lib/platform/silo
 ```
 
 Workload-specific ownership must be applied by the deployment or initialization process. Do not make either path
-world-writable. MinIO must have exclusive ownership of its data directory; users, backup scripts, SMB/NFS servers,
-and other applications must not edit MinIO's internal files. Backups and migrations use the MySQL and S3 APIs.
+world-writable. Silo must have exclusive ownership of its data directory; users, backup scripts, SMB/NFS servers,
+and other applications must not edit Silo's internal files. Backups and migrations use the MySQL and S3 APIs.
 
 ## Kubernetes topology
 
@@ -152,7 +152,7 @@ Raspberry Pi host
 └── Kubernetes single-node cluster
     ├── platform namespace
     │   ├── mysql Service + one MySQL workload
-    │   ├── minio Service + one MinIO workload
+    │   ├── minio Service + one Silo workload
     │   ├── platform storage claims
     │   └── monitoring and backup jobs (planned)
     ├── gugum namespace
@@ -197,14 +197,13 @@ query-latency metrics.
 
 ## Shared Silo object-storage requirements
 
-- Run exactly one Silo workload against `/var/lib/platform/silo`; preserve the retained legacy MinIO volume until
-  an operator explicitly decides its disposition.
+- Run exactly one Silo workload against `/var/lib/platform/silo`.
 - Give every application a private bucket, a dedicated application account, and a bucket-scoped least-privilege
   policy. Gugum uses `gugum-media`; another application must not store objects in that bucket.
 - Keep MinIO root credentials in a platform-owned Secret and never inject them into application workloads.
 - Put each application's restricted S3 access key and secret in that application's namespace.
 - Keep object keys server-generated where the application requires authorization or ownership guarantees.
-- Do not allow any non-MinIO process to read, rename, delete, back up, or otherwise manipulate files inside the MinIO
+- Do not allow any non-Silo process to read, rename, delete, back up, or otherwise manipulate files inside the Silo
   data directory.
 - The Silo image default pins an upstream OCI digest; platform helper images use GHCR `latest` with pull-on-start.
   Review builds before rollout and record image digests for rollback. See [image operations](images.md).
@@ -225,8 +224,9 @@ an unchanged release alone does not deliver server security fixes.
 
 The Pi's historical Helm release still owns Gugum resources. Its transition chart is maintained at
 `home-platform/helm/silo-transition`; do not upgrade that release directly to the current platform chart until
-the application-resource ownership migration is rehearsed. The old MinIO PVC is retained separately and is not
-a backup of new Silo writes. Existing database records may refer to objects that were in the old store.
+the application-resource ownership migration is rehearsed. The retired MinIO bucket and its objects were deleted
+through the S3 API and its PV/PVC removed; the retained host directory may still contain internal metadata and is
+not mounted by Silo. Existing database records may refer to deleted media.
 
 ## Credentials and provisioning
 

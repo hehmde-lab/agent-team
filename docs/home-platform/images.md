@@ -30,7 +30,7 @@ are private. Do not commit credentials or pass them as Helm values.
 The helper image defaults use `latest` and `Always`; the Silo deployment pins an upstream image digest and uses
 `IfNotPresent`. Kubernetes pulls when a Pod starts; a new registry push does not restart a running object-store Pod.
 After checking the image workflow, review the
-new build and release notes, verify backups and test compatibility before restarting the MinIO
+new build and release notes, verify backups and test compatibility before restarting the Silo
 Deployment in a maintenance window. Provisioning Jobs use the selected image on their next run.
 Helm rollback alone does not restore the prior image when both revisions refer to mutable
 `latest`: record the deployed manifest digest before changing it, then set the relevant chart
@@ -77,6 +77,6 @@ Before changing an image pin:
 
 1. Review upstream release/security notes and repository maintenance status.
 2. Build the `linux/arm64` image.
-3. Run the Gugum provisioning Jobs against an isolated MinIO instance.
+3. Run the Gugum provisioning Jobs against an isolated Silo instance.
 4. Verify signed upload, stat, preview creation, download, deletion, quota, and backup/restore.
 5. Record the new source tag and why it is safe to adopt.
