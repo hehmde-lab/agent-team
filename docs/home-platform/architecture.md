@@ -93,6 +93,8 @@ paths and filesystem UUIDs when a separate filesystem is introduced.
   in 2026 and is not a suitable foundation for a new long-lived platform.
 - Platform ingress resources select the `traefik` ingress class. Platform-owned path routing may use Traefik
   middleware when it is necessary to preserve an application's existing HTTP paths.
+- The platform chart optionally manages a pinned Tailscale Operator through a K3s HelmChart resource. The operator
+  runs in its own namespace with a separately managed OAuth Secret; applications own their Tailscale routes.
 - Use static `local` PersistentVolumes with node affinity and `Retain` for platform state. Their paths may be
   directories on the root SSD initially and dedicated mounted filesystems later.
 - Label the node with platform-owned storage labels rather than application-owned labels.
