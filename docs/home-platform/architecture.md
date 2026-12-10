@@ -9,7 +9,7 @@ The new service-owned infrastructure declaration is described in
 is present; migration of existing releases has not yet been validated.
 
 The proposed shared identity and authorization gateway is described in
-[authorization-proposal.md](authorization-proposal.md); it is not yet implemented.
+[authorization-implementation-design.md](authorization-implementation-design.md); it is not yet implemented.
 
 The Helm chart implements the initial shared-service topology. An application is usable only after the platform
 chart and that application's consumption manifests have both been applied.
