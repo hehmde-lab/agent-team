@@ -49,7 +49,7 @@ absence of undiscovered issues. Follow the independent Silo project's advisories
 `images/silo/Dockerfile` repackages the upstream PGSTY Silo image at
 `RELEASE.2026-12-07T07-00-00Z`, pinned to its upstream OCI digest, an independently maintained MinIO fork with
 continuing security releases. Existing running deployments remain on their prior image until explicitly upgraded.
-The Silo image uses a separate `silo` package, while the Kubernetes service retains the `minio` name for compatibility.
+The Silo image uses a separate `silo` package, and the Kubernetes service is named `silo`.
 The Pi deployment uses the identical pinned upstream image content directly because the GHCR package is private and
 the platform namespace has no registry pull Secret. The GHCR scan reports refer to the repackaged manifest, not the
 upstream manifest digest.
@@ -61,7 +61,7 @@ Review [Silo releases](https://github.com/pgsty/silo/releases) and its [security
 before updating the pin. A new Silo release must be deliberately selected, tested and published; the scheduled build
 does not update this pin automatically.
 
-## MinIO client
+## S3 provisioning client
 
 `images/mc/Dockerfile` builds the short-lived provisioning client at `RELEASE.2025-08-13T08-35-41Z`. The client image
 is used only by provisioning/administration Jobs and is not a long-running service.

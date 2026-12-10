@@ -41,7 +41,7 @@ Acceptance criteria:
 
 - A user with `CONTRIBUTE` access sees a delete action for each memory in both memory views; view-only users do not.
 - Deletion requires an explicit confirmation explaining that the memory will move to **Видалені спогади**, can be restored for seven days, and will then be permanently removed.
-- The backend requires `CONTRIBUTE` access and moves the memory to the collection's deleted-memories bucket according to US-11 instead of immediately deleting its metadata or MinIO objects.
+- The backend requires `CONTRIBUTE` access and moves the memory to the collection's deleted-memories bucket according to US-11 instead of immediately deleting its metadata or Silo objects.
 
 ## US-06: Albums inside collections
 
@@ -108,7 +108,7 @@ Acceptance criteria:
 
 - Only a contributor can drag memory cards or change album memberships; the backend enforces `CONTRIBUTE` and same-collection membership.
 - Dropping a memory from **Спогади без альбому** asks for confirmation, then replaces its no-album relation with the target album relation.
-- Dropping a memory already in another named album offers **Add to album** (a second relation) or **Move here** (the target becomes its only relation). No action creates a second memory, asset, or MinIO object.
+- Dropping a memory already in another named album offers **Add to album** (a second relation) or **Move here** (the target becomes its only relation). No action creates a second memory, asset, or Silo object.
 - A memory is represented once in the unfiltered All memories view, regardless of how many album relations it has.
 
 ## US-10: Delete from an album safely
@@ -118,7 +118,7 @@ As a contributor, when deleting a memory from a named album where it exists in s
 Acceptance criteria:
 
 - In a named-album view, a multi-album memory offers **Remove only from this album** and **Move to deleted memories**.
-- Relation-only removal preserves metadata and MinIO media; if it removes the last named relation, the backend assigns the system no-album relation.
+- Relation-only removal preserves metadata and Silo media; if it removes the last named relation, the backend assigns the system no-album relation.
 - Moving the whole memory to deleted memories preserves all of its album memberships for restoration and follows US-11.
 - In the unfiltered **All memories** view, deleting a memory moves it to the collection's deleted-memories bucket according to US-11.
 
@@ -130,7 +130,7 @@ Acceptance criteria:
 
 - Each collection has its own **Видалені спогади** bucket. It is not an album and does not count as an album membership.
 - Deleting a memory from the unfiltered **All memories** view, the **Latest** view, focused viewer, or bulk action moves the memory to that collection's bucket.
-- Moving a memory to the bucket preserves its metadata, album memberships, assets, and private MinIO objects. It records who deleted it and when.
+- Moving a memory to the bucket preserves its metadata, album memberships, assets, and private Silo objects. It records who deleted it and when.
 - A memory remains recoverable for seven full days from its recorded deletion time. The retention deadline is calculated by the backend and is not extended by viewing the memory.
 - A deleted memory disappears from normal collection browsing, album counts and covers, latest-memory results, search or filtering results, bulk downloads, and navigation between active memories.
 - The delete confirmation clearly says that the memory will move to **Видалені спогади**, can be restored for seven days, and will then be permanently deleted with its media.
@@ -148,7 +148,7 @@ Acceptance criteria:
 - Each item shows its preview when available, title, deletion date, the family member who deleted it, and the permanent-deletion date.
 - A contributor can restore one memory or several selected memories.
 - Restoring returns the memory to all album memberships it had when deleted. If none remain valid, it is restored to **Спогади без альбому**.
-- Restored memories and their ready assets become available again in normal collection browsing and downloads without copying metadata or MinIO objects.
+- Restored memories and their ready assets become available again in normal collection browsing and downloads without copying metadata or Silo objects.
 - A restore failure leaves the memory in the bucket and shows a clear Ukrainian error message.
 
 ## US-13: Permanently delete memories from the bucket
@@ -160,7 +160,7 @@ Acceptance criteria:
 - Permanent deletion is available only inside **Видалені спогади** and requires `CONTRIBUTE` access to the collection.
 - The confirmation distinguishes permanent deletion from moving to the bucket and explicitly states that the action cannot be undone.
 - A contributor can permanently delete one memory or several selected memories with one confirmation.
-- The backend authorizes every selected memory before deletion, deletes every associated MinIO object, and only then removes asset metadata, album relations, and the memory record.
+- The backend authorizes every selected memory before deletion, deletes every associated Silo object, and only then removes asset metadata, album relations, and the memory record.
 - If media-object deletion fails, the backend does not report the memory as permanently deleted and keeps enough metadata for a safe retry or reconciliation.
 - A scheduled backend cleanup permanently deletes memories whose seven-day retention deadline has passed, using the same safe media and metadata deletion lifecycle as an explicit permanent deletion.
 - Expired memories cannot be restored. If the deadline passes while the bucket is open, a restore request is rejected and the UI refreshes the bucket with a clear Ukrainian explanation.

@@ -1,6 +1,6 @@
 # Home platform integration
 
-`home-platform` owns shared MySQL, MinIO, storage, cluster networking and the ingress controller.
+`home-platform` owns shared MySQL, Silo, storage, cluster networking and the ingress controller.
 Gugum declares workloads, routes, and required infrastructure in `platform-values.yaml`.
 The reusable `home-platform/helm/application` chart provisions selected resources and renders the
 workloads and routes as one release. An operator installs it: provisioning Jobs in the platform
@@ -31,7 +31,7 @@ kubectl create namespace gugum --dry-run=client -o yaml | kubectl apply -f -
 helm upgrade --install gugum "$platformRepo/helm/application" --namespace gugum --values platform-values.yaml --set-string tailscaleIngress.fqdn=gugum.<tailnet>.ts.net --wait --wait-for-jobs --timeout 10m
 ```
 
-The Pi deployment script selects a published image release manifest and upgrades infrastructure, workloads and routes in the same release. The application chart renders the selected component digests; private GHCR packages require a pull Secret in the application namespace. Its default shared chart path matches this workspace; pass `-PlatformChart` if it differs. Configure the actual MagicDNS hostname as described in the [private access runbook](../home-platform/runbooks/tailscale-access.md). The Tailscale operator supplies TLS. Keep the database name and media bucket consistent with the infrastructure declaration. The frontend proxy serves `/gugum`, forwards `/gugum/api` to the backend, and forwards `/media` to MinIO while preserving host, method, body and query and stripping only `/media`. No local Kind override is included; Kind requires separately supplied local routing and media origin values.
+The Pi deployment script selects a published image release manifest and upgrades infrastructure, workloads and routes in the same release. The application chart renders the selected component digests; private GHCR packages require a pull Secret in the application namespace. Its default shared chart path matches this workspace; pass `-PlatformChart` if it differs. Configure the actual MagicDNS hostname as described in the [private access runbook](../home-platform/runbooks/tailscale-access.md). The Tailscale operator supplies TLS. Keep the database name and media bucket consistent with the infrastructure declaration. The frontend proxy serves `/gugum`, forwards `/gugum/api` to the backend, and forwards `/media` to Silo while preserving host, method, body and query and stripping only `/media`. No local Kind override is included; Kind requires separately supplied local routing and media origin values.
 
 **Existing installations:** do not upgrade the old `home-platform` release using the new chart, or merge an existing separate provisioning or routes release into Gugum, without a rehearsed ownership transfer.
 Its stored Helm manifest owns Gugum resources, potentially including the namespace; removing them

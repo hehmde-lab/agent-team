@@ -185,7 +185,7 @@ directory and never commit or share it.
    image selection. No manual image archive transfer is required.
 
 3. Create the platform administrator Secrets yourself through the approved secret-management process. The Helm chart
-   expects `platform-mysql-admin` (`MYSQL_ROOT_PASSWORD`) and `platform-minio-admin` (`MINIO_ROOT_USER`,
+   expects `platform-mysql-admin` (`MYSQL_ROOT_PASSWORD`) and `platform-silo-admin` (`MINIO_ROOT_USER`,
    `MINIO_ROOT_PASSWORD`) in the `platform` namespace. Create that namespace first with
    `kubectl --kubeconfig $platformKubeconfig create namespace platform --dry-run=client -o yaml | kubectl --kubeconfig $platformKubeconfig apply -f -`.
    Do not pass secret values to Helm. If you are not using an external secret manager yet, create the two Secrets
@@ -193,20 +193,20 @@ directory and never commit or share it.
 
    ```powershell
    $mysqlRootPassword = Read-Host 'MySQL root password' -AsSecureString
-   $minioRootUser = Read-Host 'MinIO root user' -AsSecureString
-   $minioRootPassword = Read-Host 'MinIO root password' -AsSecureString
+   $siloRootUser = Read-Host 'Silo root user' -AsSecureString
+   $siloRootPassword = Read-Host 'Silo root password' -AsSecureString
    function ConvertTo-Plaintext([Security.SecureString] $value) {
      $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($value)
      try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
      finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
    }
    $mysqlRootPasswordText = ConvertTo-Plaintext $mysqlRootPassword
-   $minioRootUserText = ConvertTo-Plaintext $minioRootUser
-   $minioRootPasswordText = ConvertTo-Plaintext $minioRootPassword
+   $siloRootUserText = ConvertTo-Plaintext $siloRootUser
+   $siloRootPasswordText = ConvertTo-Plaintext $siloRootPassword
 
    kubectl --kubeconfig $platformKubeconfig create secret generic platform-mysql-admin -n platform --from-literal=MYSQL_ROOT_PASSWORD=$mysqlRootPasswordText --dry-run=client -o yaml | kubectl --kubeconfig $platformKubeconfig apply -f -
-   kubectl --kubeconfig $platformKubeconfig create secret generic platform-minio-admin -n platform --from-literal=MINIO_ROOT_USER=$minioRootUserText --from-literal=MINIO_ROOT_PASSWORD=$minioRootPasswordText --dry-run=client -o yaml | kubectl --kubeconfig $platformKubeconfig apply -f -
-   Remove-Variable mysqlRootPassword,mysqlRootPasswordText,minioRootUser,minioRootUserText,minioRootPassword,minioRootPasswordText
+   kubectl --kubeconfig $platformKubeconfig create secret generic platform-silo-admin -n platform --from-literal=MINIO_ROOT_USER=$siloRootUserText --from-literal=MINIO_ROOT_PASSWORD=$siloRootPasswordText --dry-run=client -o yaml | kubectl --kubeconfig $platformKubeconfig apply -f -
+   Remove-Variable mysqlRootPassword,mysqlRootPasswordText,siloRootUser,siloRootUserText,siloRootPassword,siloRootPasswordText
    ```
 
    The prompts do not echo values or add them to PowerShell history. The plaintext values exist briefly in local
@@ -218,7 +218,7 @@ directory and never commit or share it.
    ```powershell
    helm upgrade --install home-platform .\helm\home-platform --kubeconfig $platformKubeconfig --namespace platform --wait --timeout 10m
    kubectl --kubeconfig $platformKubeconfig rollout status deployment/mysql -n platform --timeout=300s
-   kubectl --kubeconfig $platformKubeconfig rollout status deployment/minio -n platform --timeout=300s
+   kubectl --kubeconfig $platformKubeconfig rollout status deployment/silo -n platform --timeout=300s
    ```
 
    Follow `agent-team/docs/gugum/platform-integration.md` to install its declaration, workloads and routes.

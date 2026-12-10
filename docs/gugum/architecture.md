@@ -6,13 +6,13 @@ This document describes the implemented system as of the current repository stat
 
 Gugum is a self-hosted family-memory service. The current release is for one family, while keeping family ownership explicit enough for future multi-family work.
 
-- A memory is metadata in MySQL, never a database blob. Images and videos are private objects in MinIO.
+- A memory is metadata in MySQL, never a database blob. Images and videos are private objects in Silo.
 - The system has application roles `OWNER` and `MEMBER`, plus collection permissions `VIEW` and `CONTRIBUTE`.
 - The global **Family memories** collection is visible and contributable by every authenticated user. A private collection belongs to its creator.
 - All browser-facing UI text is Ukrainian. Engineering documentation and code may remain English.
 - Browsing must stay visually calm: creation and access management use modal dialogs, not persistent forms.
-- The backend is the authorization boundary. A signed MinIO URL may only be issued after a backend permission check.
-- Do not expose permanent MinIO credentials, make the bucket public, or alter MinIO's on-disk files with FTP, SMB, NFS, or a separate process.
+- The backend is the authorization boundary. A signed Silo URL may only be issued after a backend permission check.
+- Do not expose permanent Silo credentials, make the bucket public, or alter Silo's on-disk files with FTP, SMB, NFS, or a separate process.
 
 ## System map
 
@@ -24,7 +24,7 @@ Spring Boot API ────────────────> MySQL
   |
   | authorizes, then creates 15-minute signed S3 URLs
   v
-MinIO S3 API <──── direct browser PUT / GET ──── browser
+Silo S3 API <──── direct browser PUT / GET ──── browser
   |
   v
 node-local persistent disk
@@ -33,7 +33,7 @@ node-local persistent disk
 
 The reusable home-platform application chart deploys the Gugum backend and frontend in the `gugum` namespace. The frontend is
 a static Nginx container; it serves the SPA under `/gugum` and proxies its same-origin `/api` requests to the
-cluster-internal backend Service. Shared MySQL, MinIO, persistent storage, Kind, Raspberry Pi configuration, TLS,
+cluster-internal backend Service. Shared MySQL, Silo, persistent storage, Kind, Raspberry Pi configuration, TLS,
 and the ingress controller are owned by the separate `home-platform` workspace. Gugum owns its routes and infrastructure declaration. Platform administrator Secret values are supplied outside Helm.
 
 ## Repository map
@@ -80,7 +80,7 @@ memory     1 ── * memory_asset
 ```
 
 - `albums` holds collection, name, optional description, creator, time, and a system-album marker. Every collection has one persisted **Спогади без альбому** system album; it is exposed by the API as the stable special album ID `0` (`NO_ALBUM_ID`) while its real database ID preserves the memory foreign key. An album always inherits its collection permissions.
-- `memories` holds collection, title, optional description, creator email/role, and time. `memory_albums` holds memberships, so one memory can appear in several named albums without duplicating its assets or MinIO objects. A memory with no named membership is assigned only to the system no-album relation.
+- `memories` holds collection, title, optional description, creator email/role, and time. `memory_albums` holds memberships, so one memory can appear in several named albums without duplicating its assets or Silo objects. A memory with no named membership is assigned only to the system no-album relation.
 - `memory_assets` holds the object key, original filename, declared and uploaded media details, status, and time. Its server-generated key is `families/single/memories/{memoryId}/{assetId}`.
 - Asset status is either `PENDING_UPLOAD` or `READY`.
 
@@ -92,17 +92,17 @@ Only `image/*` and `video/*` MIME types are accepted. The maximum configured dec
 
 1. The UI creates a memory through the backend.
 2. It calls the asset-initiation endpoint with filename, MIME type, and size. The backend creates a `PENDING_UPLOAD` record and returns a 15-minute signed `PUT` URL.
-3. The browser uploads directly to the MinIO host. It never receives MinIO credentials.
+3. The browser uploads directly to the Silo host. It never receives Silo credentials.
 4. The UI calls the completion endpoint. The backend `stat`s the object, verifies the expected byte count, and marks the asset `READY`.
 5. Completion enqueues a bounded background preview job and returns immediately. By default, two FFmpeg jobs run concurrently (configurable from one to four) to create private 480px and 1280px WebP variants or video posters, which are stored under server-generated keys with their processing state. Existing ready assets are retried/backfilled in equally bounded batches on a configurable interval.
 6. Album cards, feeds, adjacent-memory decoration, and deleted-memory cards use the signed small preview URL when it is ready. A missing or failed preview renders a neutral placeholder; it does not prevent opening the original media.
 7. `GET /api/collections/{id}/memories/{memoryId}` returns focused-memory details with a signed original URL and, when ready, the selected asset's signed small preview URL or video poster. The browser displays an image preview while its original loads, then replaces it; browse endpoints contain no original-media URL.
 
-For a multi-file addition, the browser runs each file's create, signed-upload, and completion lifecycle independently, with at most three files in flight at once. This shortens batch uploads without allowing an unbounded number of concurrent MinIO transfers; a failure stops scheduling any further files while already-started transfers finish normally.
+For a multi-file addition, the browser runs each file's create, signed-upload, and completion lifecycle independently, with at most three files in flight at once. This shortens batch uploads without allowing an unbounded number of concurrent Silo transfers; a failure stops scheduling any further files while already-started transfers finish normally.
 
-`PENDING_UPLOAD` is not automatically synchronized with MinIO. A failed upload, closed browser, or failed completion can therefore leave stale metadata or an orphan object; reconciliation is intentionally tracked in the backlog.
+`PENDING_UPLOAD` is not automatically synchronized with Silo. A failed upload, closed browser, or failed completion can therefore leave stale metadata or an orphan object; reconciliation is intentionally tracked in the backlog.
 
-Deleting an active memory requires `CONTRIBUTE` and is recoverable: the backend records the deletion actor and time, sets a seven-day purge deadline, and excludes the memory from active collection queries without deleting metadata, album memberships, or MinIO objects. Contributors can list the collection's deleted memories, restore one or many with their existing memberships, or permanently delete them. Permanent deletion removes every known MinIO object before deleting asset metadata, album relations, and the memory record; a storage failure leaves metadata available for retry. An hourly scheduled cleanup applies the same permanent-deletion path after the retention deadline.
+Deleting an active memory requires `CONTRIBUTE` and is recoverable: the backend records the deletion actor and time, sets a seven-day purge deadline, and excludes the memory from active collection queries without deleting metadata, album memberships, or Silo objects. Contributors can list the collection's deleted memories, restore one or many with their existing memberships, or permanently delete them. Permanent deletion removes every known Silo object before deleting asset metadata, album relations, and the memory record; a storage failure leaves metadata available for retry. An hourly scheduled cleanup applies the same permanent-deletion path after the retention deadline.
 
 The S3 client uses `us-east-1` as an S3 request-signing region. This is a protocol compatibility value, not a physical cloud region or a statement about where the home server is located.
 
@@ -118,7 +118,7 @@ The S3 client uses `us-east-1` as an S3 request-signing region. This is a protoc
 - Album cards show a large primary preview and a strip of the next previews. Their four-item viewport is loaded through a paginated album-summary endpoint, which returns only card metadata, active-memory counts, and at most five ready-media preview descriptors per album. Desktop retains its four-card page controls and prefetches the next page; mobile appends pages as chunks to a native horizontal two-by-two slider, prefetching after the first viewport and loading each subsequent chunk near the visible end. Albums are ordered by descending active-memory count, then Ukrainian name, then ID. Contributors can drag an All memories card onto an album card; the focused confirmation dialog chooses whether it adds or moves a membership. The separate **All albums** action is active by default and visibly marks every displayed album; selecting an album opens its filtered **All memories** grid and visibly marks that album instead. **Latest** always shows updates from every album, and **All memories** clears the album filter and deduplicates memories with several memberships. Album names appear in the focused memory viewer, not on individual memory previews.
 - Every new memory must belong to an album. The new-memory dialog explicitly lets a contributor select an existing album or create a new one by name; this applies equally to one memory, a multi-file package, and a text-only memory. A new package album receives every created memory, while each file remains an individual memory with the entered memory title. Its original filename appears only in the focused viewer beside the download action.
 - Contributors can edit a focused memory's title and optional description inline; changes save when a field loses focus. They can also see deletion actions; viewers cannot. Individual asset deletion, retrying a failed download, and upload retry/cancel are not implemented yet.
-- In the **All memories** grid, viewers and contributors can mark one or more memories with the small circle in the card's upper-right corner. When an album is open, a compact control selects every active memory in that album, including memories outside the currently loaded preview chunks. Compact icon controls beside **Manage access** show the selection, let users clear it or download every selected ready asset as one streamed ZIP archive, and let contributors add all selected memories to an album or move them to one through a focused dialog. Bulk album changes reuse the individual drag-and-drop membership rules: adding creates another album relation where allowed, while moving leaves each memory only in the target album. Contributors can also delete all selected memories after one explicit confirmation. The backend authorizes every selected memory before streaming its private MinIO objects; the frontend Nginx proxy passes archive responses through without buffering them, so large albums do not consume its limited pod memory. The existing per-memory authorization and deletion lifecycle applies to every selected deletion.
+- In the **All memories** grid, viewers and contributors can mark one or more memories with the small circle in the card's upper-right corner. When an album is open, a compact control selects every active memory in that album, including memories outside the currently loaded preview chunks. Compact icon controls beside **Manage access** show the selection, let users clear it or download every selected ready asset as one streamed ZIP archive, and let contributors add all selected memories to an album or move them to one through a focused dialog. Bulk album changes reuse the individual drag-and-drop membership rules: adding creates another album relation where allowed, while moving leaves each memory only in the target album. Contributors can also delete all selected memories after one explicit confirmation. The backend authorizes every selected memory before streaming its private Silo objects; the frontend Nginx proxy passes archive responses through without buffering them, so large albums do not consume its limited pod memory. The existing per-memory authorization and deletion lifecycle applies to every selected deletion.
 - Contributors access **Видалені спогади** through a quiet icon in the selected collection header. It opens a focused recovery dialog with previews, deletion actor/time, and the permanent-deletion deadline; supports individual and multi-selection restore; and requires a separate irreversible confirmation for individual or bulk permanent deletion. View-only users cannot see the icon or retrieve deleted records through the API.
 
 The focused viewer also shows the active memory's newest-first position and total for **All memories**; a selected album continues to use that album's own ordered active-memory list.
@@ -168,16 +168,16 @@ The defaults in `application.properties` use an in-memory H2 database. The `k8s`
 | `GUGUM_JWT_SECRET` | JWT HMAC secret; at least 32 characters in Kubernetes. |
 | `GUGUM_JWT_TTL_SECONDS` | Access-token lifetime; default 3600. |
 | `GUGUM_BOOTSTRAP_OWNER_EMAIL`, `GUGUM_BOOTSTRAP_OWNER_PASSWORD` | Initial owner account values. |
-| `GUGUM_MEDIA_S3_ENDPOINT` | Backend-reachable MinIO endpoint, for example internal service DNS. |
-| `GUGUM_MEDIA_PUBLIC_ENDPOINT` | Browser origin used while signing MinIO URLs: `https://gugum.<tailnet>.ts.net` in production. The proxy preserves this host. |
-| `GUGUM_MEDIA_PUBLIC_PATH_PREFIX` | Browser-facing media route prepended after signing; `/media` for the shared origin, empty for direct local Compose MinIO. The ingress removes this prefix before MinIO validates the signature. |
+| `GUGUM_MEDIA_S3_ENDPOINT` | Backend-reachable Silo endpoint, for example internal service DNS. |
+| `GUGUM_MEDIA_PUBLIC_ENDPOINT` | Browser origin used while signing Silo URLs: `https://gugum.<tailnet>.ts.net` in production. The proxy preserves this host. |
+| `GUGUM_MEDIA_PUBLIC_PATH_PREFIX` | Browser-facing media route prepended after signing; `/media` for the shared origin, empty for direct local Compose Silo. The ingress removes this prefix before Silo validates the signature. |
 | `GUGUM_MEDIA_ACCESS_KEY`, `GUGUM_MEDIA_SECRET_KEY` | Restricted credentials for the private `gugum-media` bucket. Kubernetes reads them from `gugum-platform-secret`; platform root credentials are never supplied to Gugum. |
 | `GUGUM_MEDIA_BUCKET` | Private bucket, default `gugum-media`. |
 | `GUGUM_MEDIA_URL_EXPIRY_SECONDS` | Lifetime for signed upload, preview, original-view, and download URLs; default 900 seconds. Each URL response reports its issued expiry. |
 | `GUGUM_MEDIA_MAX_UPLOAD_BYTES` | Maximum declared media size, default 5 GiB. |
 | `GUGUM_DELETED_MEMORY_CLEANUP_INTERVAL_MS` | Interval between expired-memory cleanup runs, default one hour. |
 | `GUGUM_MEMORY_PREVIEW_FEED_MAX_SIZE` | Maximum All memories preview descriptors returned by one chunk, default 60. |
-| `GUGUM_HTTP_COMPRESSION_MIN_RESPONSE_SIZE` | Minimum JSON response size in bytes before HTTP compression, default 2,048. Media remains served directly by MinIO. |
+| `GUGUM_HTTP_COMPRESSION_MIN_RESPONSE_SIZE` | Minimum JSON response size in bytes before HTTP compression, default 2,048. Media remains served directly by Silo. |
 | `GUGUM_MEDIA_PREVIEW_MAX_SOURCE_BYTES` | Largest original accepted by the bounded preview worker, default 1 GiB. Larger originals remain available without a browse preview. |
 | `GUGUM_MEDIA_PREVIEW_TIMEOUT_SECONDS` | FFmpeg timeout for one preview variant, default 60 seconds. |
 | `GUGUM_MEDIA_PREVIEW_WORKER_COUNT` | Concurrent FFmpeg preview jobs, clamped from 1 to 4; default 2. The Helm backend defaults reserve 512 MiB and allow 1 GiB for preview processing. |
@@ -203,10 +203,10 @@ docker compose up --build
 ```
 
 The Vite proxy targets `http://hehmde-pi.local:8080/gugum` and preserves the browser's existing `/api` paths through
-the platform path route. For Compose development, change the proxy deliberately; MinIO's Compose public endpoint is
+the platform path route. For Compose development, change the proxy deliberately; Silo's Compose public endpoint is
 `http://localhost:9000` and permits the Vite origin `http://localhost:5173`.
 Docker Compose is an isolated application-development stack rather than the shared home platform. Create its private
-`gugum-media` bucket through the local MinIO console at `http://localhost:9001` before testing uploads.
+`gugum-media` bucket through the local Silo console at `http://localhost:9001` before testing uploads.
 
 ## Kubernetes and shared-platform topology
 
@@ -217,11 +217,11 @@ shared-service versions, ingress infrastructure, and backup procedures.
 - Gugum owns its infrastructure declaration, runtime contract, workloads and routes; the platform provides reusable privileged provisioning.
 - MySQL is reached at `mysql.platform.svc.cluster.local:3306`; Flyway migrates only the provisioned
   `family_service` database through the restricted `gugum_app` account.
-- MinIO is reached internally at `http://minio.platform.svc.cluster.local:9000`; the backend receives credentials
+- Silo is reached internally at `http://silo.platform.svc.cluster.local:9000`; the backend receives credentials
   restricted to the private `gugum-media` bucket.
-- `gugum-platform-secret` supplies `MYSQL_USERNAME`, `MYSQL_PASSWORD`, `MINIO_ACCESS_KEY`, and `MINIO_SECRET_KEY`.
+- `gugum-platform-secret` supplies `MYSQL_USERNAME`, `MYSQL_PASSWORD`, `SILO_ACCESS_KEY`, and `SILO_SECRET_KEY`.
   Platform administrator credentials never enter the Gugum namespace.
-- A standalone Tailscale Ingress exposes the frontend at `https://gugum.<tailnet>.ts.net` with `/gugum`, `/gugum/api`, and `/media`. The frontend proxy removes `/media` before forwarding to MinIO and preserves the host, method, body, and query needed for signatures. The ingress has no Funnel enabled.
+- A standalone Tailscale Ingress exposes the frontend at `https://gugum.<tailnet>.ts.net` with `/gugum`, `/gugum/api`, and `/media`. The frontend proxy removes `/media` before forwarding to Silo and preserves the host, method, body, and query needed for signatures. The ingress has no Funnel enabled.
 - Local Kind host ports remain `8080` and `8443` when configured by the platform.
 - Local Kind deployments require separately supplied values for their browser origin and Traefik routes; no Kind override is included.
 - An operator manually runs the Home Platform GitHub Actions workflow to build and scan both ARM64 application images from components in

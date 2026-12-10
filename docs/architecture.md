@@ -9,7 +9,7 @@ Gugum stores metadata in its own MySQL database and media in a private object-st
 authorizes requests and issues short-lived signed media URLs. Applications do not receive platform
 administrator credentials or access platform data directories. `/gugum` serves the UI, `/gugum/api`
 serves its API, and `/media` forwards signed requests to the object store, preserving the host, method, body,
-and query while stripping only `/media`. The object store retains the `minio` service and credential names for compatibility.
+and query while stripping only `/media`. The target object-store service is `silo`; the existing Pi release still uses `minio` until the coordinated rename cutover is completed.
 Production access enters through a standalone Tailscale Ingress; the Gugum frontend proxy routes both paths.
 
 Gugum supplies values to the reusable application chart, which renders workloads, routes, and

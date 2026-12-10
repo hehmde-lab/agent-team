@@ -4,7 +4,7 @@ Status: design and initial Helm implementation. The example DSL below is illustr
 
 ## Ownership
 
-`home-platform` owns shared MySQL, MinIO, storage, the ingress controller, cluster policy,
+`home-platform` owns shared MySQL, Silo, storage, the ingress controller, cluster policy,
 administrator credentials, and reusable provisioning machinery. It contains no inventory of
 applications, their databases, buckets, routes, or environment-specific settings. Each service
 repository owns a versioned declaration of its required resources, workload settings, and its
@@ -38,7 +38,7 @@ spec:
       target: { service: gugum-frontend, port: 80 }
       stripPrefix: /gugum
     - path: /media
-      target: { sharedService: minio, port: 9000 }
+      target: { sharedService: silo, port: 9000 }
       stripPrefix: /media
 ```
 

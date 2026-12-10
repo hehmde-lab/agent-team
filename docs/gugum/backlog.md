@@ -18,13 +18,13 @@ Acceptance criteria:
 ## Security
 
 - Add an integration test that proves the Kubernetes `gugum_app` account cannot access another application's database
-  and the Gugum MinIO account cannot list or read another application's bucket.
+  and the Gugum Silo account cannot list or read another application's bucket.
 - Add application-aware backup/restore verification that checks Flyway state, Ukrainian text, asset/object parity,
   previews, signed URLs, and deleted-memory retention against backups produced by `home-platform`.
 
 ## Media reliability
 
-- Add retry, cancel, and scheduled reconciliation for stale `PENDING_UPLOAD` assets. Reconcile database records with MinIO, complete successfully uploaded objects where safe, and remove expired orphaned metadata and objects.
+- Add retry, cancel, and scheduled reconciliation for stale `PENDING_UPLOAD` assets. Reconcile database records with Silo, complete successfully uploaded objects where safe, and remove expired orphaned metadata and objects.
 - Let a user retry a failed media download without leaving the memory view, with a clear error message when the signed URL has expired or the request fails.
 - 0.0 MB = show kbs
 
@@ -83,6 +83,6 @@ Acceptance criteria:
   update.
 - Operational metrics expose endpoint latency, database time, signed-URL creation time, preview queue depth,
   processing failures, and bytes returned. Metrics and logs do not expose bearer tokens, signed query strings,
-  original filenames, or MinIO object keys.
+  original filenames, or Silo object keys.
 - The architecture document records the measured environment, dataset, results, and any intentionally accepted
   deviation when these stories are implemented.

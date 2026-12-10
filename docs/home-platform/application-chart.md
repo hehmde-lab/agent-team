@@ -5,7 +5,7 @@ component names to image, Service ports, replicas, Kubernetes `env`/`envFrom`, p
 and scheduling fields. Each component gets a Deployment and Service named `<release>-<component>`.
 `configMaps` maps names to string-valued data. `routes` declares Traefik strip-prefix middleware and
 Ingress routes, including the namespace of the target Service; set `stripPrefix: false` for paths that must remain unchanged. Refer to Gugum's `platform-values.yaml`
-for a complete example. The `infrastructure` values select optional MySQL and MinIO provisioning.
+for a complete example. The `infrastructure` values select optional MySQL and Silo provisioning.
 
 ```sh
 helm template gugum ./helm/application -n gugum -f <gugum-checkout>/platform-values.yaml --set-string tailscaleIngress.fqdn=gugum.<tailnet>.ts.net
@@ -42,7 +42,7 @@ namespace and access administrator Secrets; application workloads receive only t
 The installer needs permissions in both namespaces and must be trusted to select resource names and
 admin Secret references. Existing restricted Secret keys must match the declared resources; missing
 keys fail provisioning and are not replaced. Uninstall does not remove the generated Secret or external
-MySQL and MinIO state. Verify backups and rehearse Helm ownership transfers before moving an existing
+MySQL and Silo state. Verify backups and rehearse Helm ownership transfers before moving an existing
 release to this chart. Provisioning has not been validated on a live cluster.
 
 When Tailscale ingress is enabled, `tailscaleIngress.endpointConfigMap` and `endpointKey` can name a

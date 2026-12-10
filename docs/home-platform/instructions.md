@@ -11,14 +11,14 @@ Before changing this platform, read:
 
 ## Ownership rules
 
-- This workspace owns Raspberry Pi host configuration, K3s, shared MySQL and MinIO, persistent storage, ingress
+- This workspace owns Raspberry Pi host configuration, K3s, shared MySQL and Silo, persistent storage, ingress
   routing and TLS, platform administrator credentials, generic onboarding, monitoring, and backup procedures.
 - Application repositories own their workloads, schema migrations, object lifecycle, restricted application
   credentials, and manifests that provision their own database/account and bucket/policy/quota.
   They consume platform services over Kubernetes networking and never mount platform data paths.
 - Never commit real credentials, recovery keys, database dumps, object backups, or kubeconfig files.
-- Keep one MySQL workload and one MinIO workload attached to their respective data directories.
-- Do not manipulate MinIO data files outside the MinIO API.
+- Keep one MySQL workload and one Silo workload attached to their respective data directories.
+- Do not manipulate Silo data files outside the Silo API.
 - Use `Retain` for stateful volumes and require a verified backup before destructive storage or database changes.
 - Pin host, cluster, controller, database, and object-store versions. Record why a pin changes.
 - Keep application provisioning idempotent and least-privileged.

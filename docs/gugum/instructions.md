@@ -17,11 +17,11 @@ This repository hosts Gugum, a modular family web service with:
 - a React frontend for family-facing workflows
 - a Java and Spring backend for APIs and business rules
 - a MySQL database for shared family data
-- MinIO object storage for family media, backed by node-local persistent storage
+- Silo object storage for family media, backed by node-local persistent storage
 
 The first product focus is family memory storage. The initial version supports one family and requires role-based authorization from the beginning.
 
-Memories are metadata records in MySQL. Images and videos are private MinIO objects; clients upload and download them through short-lived, signed URLs issued by the backend.
+Memories are metadata records in MySQL. Images and videos are private Silo objects; clients upload and download them through short-lived, signed URLs issued by the backend.
 
 ## Current scaffold
 The repository currently contains:
@@ -33,15 +33,15 @@ The repository currently contains:
 - paginated album summaries for the four-card album viewport, with active-memory counts and up to five ready-media previews per album
 - a protected memory API for creating/listing memories, moving them to a seven-day deleted-memory bucket, restoring or permanently deleting them, and managing image/video upload completion within a collection
 - a protected bulk-download API that streams selected ready memory media as one ZIP archive
-- a MinIO adapter that issues signed view/download URLs and validates completed uploads
-- application values at `platform-values.yaml` consumed by the reusable `home-platform/helm/application` chart; shared MySQL, MinIO, storage, provisioning machinery, and local Kind setup live in `home-platform`; Gugum owns its infrastructure declaration and routes
+- a Silo adapter that issues signed view/download URLs and validates completed uploads
+- application values at `platform-values.yaml` consumed by the reusable `home-platform/helm/application` chart; shared MySQL, Silo, storage, provisioning machinery, and local Kind setup live in `home-platform`; Gugum owns its infrastructure declaration and routes
 
 ## Deployment context
 - The service is intended to run on a home server, initially a local PC and later likely a Raspberry Pi 5.
 - All services are expected to run as Kubernetes containers.
-- The Raspberry Pi host provides shared MySQL and MinIO services through the separate `home-platform` workspace and `platform` Kubernetes namespace. Gugum consumes only its restricted database and bucket credentials.
-- Family images and videos are stored in the platform MinIO service, not MySQL. Gugum never mounts or directly manages the platform storage directories.
-- MinIO owns its data directory; no FTP, SMB, NFS, or other process may modify MinIO object files directly.
+- The Raspberry Pi host provides shared MySQL and Silo services through the separate `home-platform` workspace and `platform` Kubernetes namespace. Gugum consumes only its restricted database and bucket credentials.
+- Family images and videos are stored in the platform Silo service, not MySQL. Gugum never mounts or directly manages the platform storage directories.
+- Silo owns its data directory; no FTP, SMB, NFS, or other process may modify Silo object files directly.
 - The reusable local Kind cluster, host storage mounts, ingress controller, TLS, and network configuration are managed by the `home-platform` workspace. Gugum ingress uses one shared host, routing Gugum at `/gugum`, its API at `/gugum/api`, and signed media at `/media` without exposing the bucket publicly.
 - Production browser access uses `https://gugum.<tailnet>.ts.net/gugum` through Tailscale; signed media uses the same host at `/media`. Local Kind routing requires a separately supplied override. The bucket remains private.
 - Keep deployment decisions compatible with containerized, self-hosted environments.

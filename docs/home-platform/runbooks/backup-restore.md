@@ -1,13 +1,13 @@
 # Backup and restore
 
-The single Raspberry Pi and SSD provide no hardware redundancy. `Retain`, separate directories, and MinIO erasure
+The single Raspberry Pi and SSD provide no hardware redundancy. `Retain`, separate directories, and Silo erasure
 metadata are not backups.
 
 ## Requirements
 
 - Keep at least one encrypted copy on a physically separate device or remote system.
 - Create consistent MySQL dumps through `mysqldump`; never copy the live MySQL directory as a logical backup.
-- Copy MinIO objects through its S3 API with `mc mirror`; never copy or edit MinIO's internal files while it runs.
+- Copy Silo objects through its S3 API with `mc mirror`; never copy or edit Silo's internal files while it runs.
 - Record the application, database, bucket, timestamp, tool versions, object count, and dump checksum.
 - Keep recovery/encryption keys separately from the backup media.
 - Test restoration into isolated namespaces at least quarterly and after changing tooling.

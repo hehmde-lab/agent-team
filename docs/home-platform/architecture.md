@@ -34,8 +34,8 @@ chart and that application's consumption manifests have both been applied.
 - Treat the Pi, USB controller, power supply, and SSD as one failure domain. Kubernetes restarts are useful, but they
   do not make a single host or drive highly available.
 
-The platform owns the host OS, Kubernetes runtime, ingress infrastructure, shared MySQL, shared MinIO, persistent
-storage, ingress controller, platform administrator credentials, monitoring, backup jobs, and reusable provisioning. Each application owns its infrastructure declaration, routing, schema migrations, database contents, MinIO object lifecycle, application behaviour, and workloads.
+The platform owns the host OS, Kubernetes runtime, ingress infrastructure, shared MySQL, shared Silo, persistent
+storage, ingress controller, platform administrator credentials, monitoring, backup jobs, and reusable provisioning. Each application owns its infrastructure declaration, routing, schema migrations, database contents, Silo object lifecycle, application behaviour, and workloads.
 
 ## Current Raspberry Pi baseline
 
@@ -61,7 +61,7 @@ paths and filesystem UUIDs when a separate filesystem is introduced.
 - Connect the server through wired Gigabit Ethernet for normal operation.
 - Connect the T5 EVO to a blue USB 3 port and verify that Linux uses UASP with `lsusb -t`.
 - Keep the SSD physically supported so movement cannot interrupt its USB connection.
-- A UPS with clean shutdown support is strongly recommended because MySQL and MinIO are write-heavy stateful
+- A UPS with clean shutdown support is strongly recommended because MySQL and Silo are write-heavy stateful
   services.
 
 ### Host requirements
@@ -83,7 +83,7 @@ paths and filesystem UUIDs when a separate filesystem is introduced.
 
 - Monitor temperature, throttling, free disk space, SSD health where the USB bridge exposes it, and Kubernetes node
   conditions.
-- Avoid unattended host reboots while backups, schema migrations, or MinIO maintenance are active.
+- Avoid unattended host reboots while backups, schema migrations, or Silo maintenance are active.
 
 ### Kubernetes distribution and ingress
 
@@ -96,7 +96,7 @@ paths and filesystem UUIDs when a separate filesystem is introduced.
 - Use static `local` PersistentVolumes with node affinity and `Retain` for platform state. Their paths may be
   directories on the root SSD initially and dedicated mounted filesystems later.
 - Label the node with platform-owned storage labels rather than application-owned labels.
-- Do not expose the Kubernetes API, kubelet, MySQL, or the MinIO administration console directly to the public
+- Do not expose the Kubernetes API, kubelet, MySQL, or the Silo administration console directly to the public
   internet.
 
 ## Storage model
@@ -123,13 +123,13 @@ runaway process can consume space needed by the others.
 
 - Keep at least 200 GB free on the host SSD for the OS, Kubernetes images, logs, MySQL, temporary preview processing,
   updates, and operational recovery.
-- The sum of configured MinIO bucket quotas must initially remain at or below 1,600 GB. A bucket quota is a
+- The sum of configured Silo bucket quotas must initially remain at or below 1,600 GB. A bucket quota is a
   best-effort application safeguard, not a filesystem boundary.
 - Warn when the root filesystem reaches 80% usage and treat 90% as critical.
 - Monitor both bytes and inodes. Kubernetes PV capacity declarations do not impose filesystem quotas on directories
   that share one ext4 filesystem.
-- Review capacity before adding an application, increasing an upload limit, or enabling MinIO versioning.
-- If capacity isolation becomes necessary, migrate MinIO to a dedicated locally attached XFS filesystem instead of
+- Review capacity before adding an application, increasing an upload limit, or enabling Silo versioning.
+- If capacity isolation becomes necessary, migrate Silo to a dedicated locally attached XFS filesystem instead of
   repartitioning a live service in place.
 
 The platform creates the host directories before deploying workloads:
@@ -152,7 +152,7 @@ Raspberry Pi host
 └── Kubernetes single-node cluster
     ├── platform namespace
     │   ├── mysql Service + one MySQL workload
-    │   ├── minio Service + one Silo workload
+    │   ├── silo Service + one Silo workload
     │   ├── platform storage claims
     │   └── monitoring and backup jobs (planned)
     ├── gugum namespace
@@ -162,15 +162,15 @@ Raspberry Pi host
         └── that application's workloads and Secrets
 ```
 
-Applications consume shared services over Kubernetes networking. They never mount the platform's MySQL or MinIO
+Applications consume shared services over Kubernetes networking. They never mount the platform's MySQL or Silo
 host paths. Expected internal service addresses are:
 
 ```text
 mysql.platform.svc.cluster.local:3306
-minio.platform.svc.cluster.local:9000
+silo.platform.svc.cluster.local:9000
 ```
 
-MySQL is cluster-internal only. The MinIO console is cluster-internal and exposed temporarily with a port-forward for
+MySQL is cluster-internal only. The Silo console is cluster-internal and exposed temporarily with a port-forward for
 administration. The S3 API may have a browser-reachable ingress because Gugum uses signed direct uploads and
 downloads; Gugum production uses a private Tailscale Ingress and its frontend proxy, and the bucket remains private. See [private access](runbooks/tailscale-access.md).
 
@@ -200,7 +200,7 @@ query-latency metrics.
 - Run exactly one Silo workload against `/var/lib/platform/silo`.
 - Give every application a private bucket, a dedicated application account, and a bucket-scoped least-privilege
   policy. Gugum uses `gugum-media`; another application must not store objects in that bucket.
-- Keep MinIO root credentials in a platform-owned Secret and never inject them into application workloads.
+- Keep Silo root credentials in a platform-owned Secret and never inject them into application workloads.
 - Put each application's restricted S3 access key and secret in that application's namespace.
 - Keep object keys server-generated where the application requires authorization or ownership guarantees.
 - Do not allow any non-Silo process to read, rename, delete, back up, or otherwise manipulate files inside the Silo
@@ -213,18 +213,17 @@ query-latency metrics.
   alternate Kind mapping when the standard port is already occupied.
 
 The initial resource envelope is a 1 GiB memory request, a 2 GiB memory limit, a 250 millicore CPU request, and a
-one-core CPU limit. Preview processing belongs to Gugum rather than MinIO and must remain bounded independently.
+one-core CPU limit. Preview processing belongs to Gugum rather than Silo and must remain bounded independently.
 
-The platform uses the independently maintained PGSTY Silo fork of MinIO as its object store. The Pi runs the
-source-controlled transition chart with its separate retained Silo PVC. Silo retains the existing
-`minio` Kubernetes service and Secret names as compatibility identifiers, rather than changing the
-application-facing S3 contract. The pinned upstream release and image publication process are documented in
+The platform uses the independently maintained PGSTY Silo object store. The target chart uses the
+`silo` Kubernetes service and a separate retained Silo PVC. The Pi remains on the previous `minio`
+service name until the coordinated rename cutover is completed. The pinned upstream release and image publication process are documented in
 [image operations](images.md). Review the fork's security advisories and deliberately update the pin; rebuilding
 an unchanged release alone does not deliver server security fixes.
 
 The Pi's historical Helm release still owns Gugum resources. Its transition chart is maintained at
 `home-platform/helm/silo-transition`; do not upgrade that release directly to the current platform chart until
-the application-resource ownership migration is rehearsed. The retired MinIO bucket and its objects were deleted
+the application-resource ownership migration is rehearsed. The retired object-store bucket and its objects were deleted
 through the S3 API and its PV/PVC removed; the retained host directory may still contain internal metadata and is
 not mounted by Silo. Existing database records may refer to deleted media.
 
@@ -236,8 +235,8 @@ Shared infrastructure does not mean shared application credentials:
 | --- | --- | --- |
 | MySQL root/admin | Platform | Platform provisioning and recovery only |
 | Application database account | Application namespace | That application's workloads only |
-| MinIO root/admin | Platform | Platform provisioning and recovery only |
-| Bucket-scoped MinIO account | Application namespace | That application's workloads only |
+| Silo root/admin | Platform | Platform provisioning and recovery only |
+| Bucket-scoped Silo account | Application namespace | That application's workloads only |
 | TLS private keys | Platform or ingress controller | The terminating ingress component only |
 
 Application onboarding uses `helm/application` and the application-owned values file. It creates
@@ -250,12 +249,12 @@ cluster behavior still require rehearsal before production use.
 
 ## Backups and recovery
 
-Partitions, Kubernetes `Retain`, and multiple directories on one SSD are not backups. The initial MinIO topology is a
+Partitions, Kubernetes `Retain`, and multiple directories on one SSD are not backups. The initial Silo topology is a
 single-node, single-drive deployment with no drive redundancy.
 
 - Store at least one encrypted backup on a physically separate device or remote system.
 - Back up each MySQL database with a consistent logical or tested physical procedure.
-- Back up MinIO through S3-aware tooling such as `mc mirror`; never copy its internal data files while it is running.
+- Back up Silo through S3-aware tooling such as `mc mirror`; never copy its internal data files while it is running.
 - Keep database backups and object backups associated with the same documented recovery point when application
   consistency matters.
 - Back up encryption and recovery keys separately from encrypted backup media.
@@ -270,7 +269,7 @@ At minimum, the platform must expose or check:
 - host temperature, throttling, RAM, swap, filesystem bytes/inodes, and SSD errors;
 - Kubernetes node readiness and `DiskPressure`/`MemoryPressure` conditions;
 - MySQL availability, connections, slow queries, storage growth, and backup age;
-- MinIO health, bucket usage/quota, failed requests, storage growth, and backup age;
+- Silo health, bucket usage/quota, failed requests, storage growth, and backup age;
 - application dependency health without exposing administrator credentials;
 - certificate expiry if TLS is enabled.
 
@@ -282,7 +281,7 @@ health checks, and retain a documented rollback or restore path.
 
 Applications own their provisioning values, workload settings, runtime contracts, and ingress routes. The reusable `helm/application` chart renders these into one release, including routes in target namespaces; its installer requires permissions in those namespaces. Gugum's declaration
 and deployment order are documented in `agent-team/docs/gugum/platform-integration.md`. Its `/media` route preserves
-the original host, method, body and query and strips only `/media` for signed MinIO requests. Existing
+the original host, method, body and query and strips only `/media` for signed Silo requests. Existing
 platform releases need a separately tested Helm resource-ownership migration before upgrading to the new
 chart; deleting the old manifest entries can delete live resources.
 
