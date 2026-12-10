@@ -35,7 +35,9 @@ The Pi deployment script selects a published image release manifest and upgrades
 
 The Pi now uses the shared application chart for Gugum and the shared platform chart for platform services.
 Its local override uses `hehmde-pi.local`, disables Tailscale ingress, and retains the two namespace-specific
-GHCR pull Secrets. The ownership transfer temporarily disabled provisioning jobs; normal releases enable them.
+GHCR pull Secrets. Gugum revision 12 has `infrastructure.runProvisionJobs: false` to avoid changing existing
+accounts during the transfer. A normal deployment using the application and Pi values files restores the
+default `true`; do not use `--reuse-values` indefinitely or provisioning jobs remain disabled.
 
 **Other existing installations:** do not upgrade an old `home-platform` release using the new chart, or merge an existing separate provisioning or routes release into Gugum, without a rehearsed ownership transfer.
 Its stored Helm manifest owns Gugum resources, potentially including the namespace; removing them
