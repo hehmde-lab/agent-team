@@ -52,6 +52,11 @@ checkout would require a workflow change and is not implemented here.
    Trivy scans the exact image digest. HIGH and CRITICAL findings are reported but do not fail the
    run; scanner or build failures prevent release. Review the `trivy-<component>` JSON reports and
    logs before deployment. Reports are retained for 30 days. Candidate tags are not approval.
+   BuildKit caches intermediate layers separately for each project and component using GitHub Actions
+   cache storage. The cache scope changes weekly in UTC so package-install layers are rebuilt at least
+   on the first run in a new week; base images are pulled on every run. The first run of a week is
+   cold, and cache eviction or backend availability can also prevent reuse. Application Dockerfiles
+   may use the builder's native architecture for build stages only when their artifacts work on ARM64.
 3. Once all builds and scans succeed, the workflow promotes each image to its run-specific release
    tag and `latest`, and publishes a complete manifest containing the application repository,
    source SHA, release ID, and all component digests. Download `release-manifest` / `release.json`
@@ -63,4 +68,5 @@ checkout would require a workflow change and is not implemented here.
 
 Promotion updates tags one at a time and is not atomic: a failed promotion can leave `latest` tags at
 different revisions. Use a complete successfully published release manifest rather than `latest`
-to deploy or roll back. The workflow has not yet been verified end to end against live credentials.
+to deploy or roll back. Verify the resulting ARM64 image and its application-specific runtime tools
+when changing build stages or native dependencies.
