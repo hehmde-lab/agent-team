@@ -8,7 +8,7 @@ license: Apache-2.0
 
 Compatibility: Docker 23.0+ (BuildKit default). On Docker 20.10–22.x, set DOCKER_BUILDKIT=1 before building.
 
-Source: https://github.com/docker/skills/tree/main/skills/docker-build-strategies (Apache-2.0; compatibility metadata moved into the body for Codex validation). Follow the applicable repository instructions if generic advice conflicts with the project.
+Source: https://github.com/docker/skills/tree/main/skills/docker-build-strategies (Apache-2.0; compatibility metadata moved into the body for Codex validation; base-image pinning guidance adapted to the Hehmde Lab version-tag rule). Follow the applicable repository instructions if generic advice conflicts with the project.
 
 ## Overview
 
@@ -55,7 +55,7 @@ Order Dockerfile instructions from least-frequently-changed to most-frequently-c
    - Python: `RUN --mount=type=cache,target=/root/.cache/pip pip install ...`
    - apt: `RUN --mount=type=cache,target=/var/cache/apt,sharing=locked --mount=type=cache,target=/var/lib/apt,sharing=locked apt-get update && apt-get install -y ...` — no `rm -rf /var/lib/apt/lists/*` needed, since the cache lives outside the image layer. `sharing=locked` is required because apt needs exclusive access to its cache directories.
    - apk (Alpine — per the Alpine wiki, not a Docker-verified doc; `references/layer-caching.md` links the source): `RUN --mount=type=cache,target=/etc/apk/cache,sharing=locked apk add ...` — drop `--no-cache` so downloaded packages land in the mounted cache directory instead of being discarded.
-3. Pin base image tags to a specific version or digest — never use `latest` in production.
+3. Use a specific version tag for each base image instead of a SHA digest; never use `latest` in production. Tags can move, so record the resolved digest when exact build reproducibility or rollback matters.
 4. Combine related `RUN` commands with `&&` to reduce layer count, but keep logically distinct steps separate for cache granularity.
 
 See `references/layer-caching.md` for detailed cache invalidation rules and cache mount patterns.
