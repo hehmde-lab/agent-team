@@ -194,7 +194,7 @@ The initial resource envelope is a 512 MiB memory request, a 2 GiB memory limit,
 one-core CPU limit. These are starting guardrails and must be adjusted from observed working-set, buffer-pool, and
 query-latency metrics.
 
-## Shared MinIO requirements
+## Shared Silo object-storage requirements
 
 - Run exactly one MinIO workload against `/var/lib/platform/minio`.
 - Give every application a private bucket, a dedicated application account, and a bucket-scoped least-privilege
@@ -213,11 +213,12 @@ query-latency metrics.
 The initial resource envelope is a 1 GiB memory request, a 2 GiB memory limit, a 250 millicore CPU request, and a
 one-core CPU limit. Preview processing belongs to Gugum rather than MinIO and must remain bounded independently.
 
-The upstream MinIO community repository was archived in 2026 and stopped publishing maintained community binaries.
-The platform therefore builds the last upstream security release from source instead of consuming the obsolete
-`quay.io/minio/minio:latest` image. This is a bounded compatibility choice, not a permanent maintenance strategy;
-evaluate a maintained S3-compatible replacement before exposing the service outside the trusted home network or when
-new unpatched vulnerabilities are disclosed.
+The platform image workflow publishes the independently maintained PGSTY Silo fork of MinIO as its desired object
+store. Existing deployments may still run the previous MinIO image until explicitly upgraded. Silo retains the existing
+`minio` Kubernetes service, Secret and data-path names as compatibility identifiers, rather than changing the
+application-facing S3 contract. The pinned upstream release and image publication process are documented in
+[image operations](images.md). Review the fork's security advisories and deliberately update the pin; rebuilding
+an unchanged release alone does not deliver server security fixes.
 
 ## Credentials and provisioning
 
@@ -285,5 +286,5 @@ tested rollback path.
 
 - [Pinned K3s release](https://github.com/k3s-io/k3s/releases/tag/v1.36.1%2Bk3s1)
 - [Retired community ingress-nginx repository](https://github.com/kubernetes/ingress-nginx)
-- [Pinned MinIO security release](https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z)
+- [PGSTY Silo releases](https://github.com/pgsty/silo/releases)
 - [Official MySQL container image](https://hub.docker.com/_/mysql)

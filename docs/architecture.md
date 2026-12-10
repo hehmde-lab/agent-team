@@ -1,15 +1,16 @@
 # Hehmde Lab architecture
 
 The lab runs family services on a shared, self-hosted Kubernetes platform. `home-platform`
-owns K3s, storage, shared MySQL and MinIO, the ingress controller, and reusable Helm charts.
+owns K3s, storage, shared MySQL and S3-compatible object storage, the ingress controller, and reusable Helm charts.
 Each application owns its workloads, resource declarations, routes, schema migrations, and
 restricted credentials. The coordinator maintains this overview and the cross-project contract.
 
-Gugum stores metadata in its own MySQL database and media in a private MinIO bucket. Its backend
+Gugum stores metadata in its own MySQL database and media in a private object-storage bucket. Its backend
 authorizes requests and issues short-lived signed media URLs. Applications do not receive platform
 administrator credentials or access platform data directories. `/gugum` serves the UI, `/gugum/api`
-serves its API, and `/media` forwards signed requests to MinIO, preserving the host, method, body,
-and query while stripping only `/media`. Production access enters through a standalone Tailscale Ingress; the Gugum frontend proxy routes both paths.
+serves its API, and `/media` forwards signed requests to the object store, preserving the host, method, body,
+and query while stripping only `/media`. The object store retains the `minio` service and credential names for compatibility.
+Production access enters through a standalone Tailscale Ingress; the Gugum frontend proxy routes both paths.
 
 Gugum supplies values to the reusable application chart, which renders workloads, routes, and
 optional infrastructure provisioning. Configuration stays in the owning application repository;

@@ -1,7 +1,7 @@
 # Platform image builds
 
 The Home Platform GitHub Actions workflow builds `linux/arm64` images and
-publishes them to `ghcr.io/hehmde-lab/home-platform/{minio,mc,kubectl}`. A successful run is
+publishes them to `ghcr.io/hehmde-lab/home-platform/{silo,mc,kubectl}`. A successful run is
 required before the charts' default `latest` references can be pulled. Image publication and
 package visibility are managed in GitHub; checking in the workflow does not publish images or
 make packages public. The workflow rebuilds periodically and can be run manually, but deployment
@@ -38,16 +38,20 @@ custom image digests with `@`; retain the registry artifact and test recovery. A
 may use `IfNotPresent` if desired.
 
 Rebuilds refresh only the components that actually change in the pinned base image tags or package
-repositories; they do not update the pinned MinIO, `mc`, Go, or kubectl versions automatically,
+repositories; they do not update the pinned Silo, `mc`, Go, or kubectl versions automatically,
 and do not guarantee vulnerability fixes. Review alerts and deliberately update source or base
 pins when necessary. The scanner depends on its vulnerability database and cannot guarantee the
-absence of undiscovered issues. Archived MinIO has no assurance of future upstream security fixes.
+absence of undiscovered issues. Follow the independent Silo project's advisories as well as scanner results.
 
-## MinIO server
+## Silo object-storage server
 
-`images/minio/Dockerfile` builds unmodified MinIO source at `RELEASE.2025-10-15T17-29-55Z`, the final upstream
-security release before the community repository was archived. The upstream project is AGPL-3.0 licensed. Preserve
-the version pin and source attribution when publishing an image.
+`images/silo/Dockerfile` repackages the upstream PGSTY Silo image at
+`RELEASE.2026-12-07T07-00-00Z`, pinned to its upstream OCI digest, an independently maintained MinIO fork with
+continuing security releases. Existing running deployments remain on their prior image until explicitly upgraded.
+The Silo image uses a separate `silo` package, while the Kubernetes service retains the `minio` name for compatibility.
+Review [Silo releases](https://github.com/pgsty/silo/releases) and its [security policy](https://github.com/pgsty/silo/security/policy)
+before updating the pin. A new Silo release must be deliberately selected, tested and published; the scheduled build
+does not update this pin automatically.
 
 ## MinIO client
 
