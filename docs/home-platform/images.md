@@ -2,7 +2,7 @@
 
 The Home Platform GitHub Actions workflow builds `linux/arm64` images and
 publishes them to `ghcr.io/hehmde-lab/home-platform/{silo,mc,kubectl}`. A successful run is
-required before the charts' default `latest` references can be pulled. Image publication and
+required before the helper charts' default `latest` references can be pulled. Image publication and
 package visibility are managed in GitHub; checking in the workflow does not publish images or
 make packages public. The workflow rebuilds periodically and can be run manually, but deployment
 and restart remain operator actions. Each image is first pushed under a run-specific tag, then
@@ -27,8 +27,9 @@ Application provisioning Jobs run in the platform namespace, so their pull Secre
 there; application workloads in other namespaces need their own pull Secrets when their images
 are private. Do not commit credentials or pass them as Helm values.
 
-The custom image defaults use `latest` and `Always`. Kubernetes pulls when a Pod starts; a new
-registry push does not restart a running MinIO Pod. After checking the image workflow, review the
+The helper image defaults use `latest` and `Always`; the Silo deployment pins an upstream image digest and uses
+`IfNotPresent`. Kubernetes pulls when a Pod starts; a new registry push does not restart a running object-store Pod.
+After checking the image workflow, review the
 new build and release notes, verify backups and test compatibility before restarting the MinIO
 Deployment in a maintenance window. Provisioning Jobs use the selected image on their next run.
 Helm rollback alone does not restore the prior image when both revisions refer to mutable
@@ -49,6 +50,13 @@ absence of undiscovered issues. Follow the independent Silo project's advisories
 `RELEASE.2026-12-07T07-00-00Z`, pinned to its upstream OCI digest, an independently maintained MinIO fork with
 continuing security releases. Existing running deployments remain on their prior image until explicitly upgraded.
 The Silo image uses a separate `silo` package, while the Kubernetes service retains the `minio` name for compatibility.
+The Pi deployment uses the identical pinned upstream image content directly because the GHCR package is private and
+the platform namespace has no registry pull Secret. The GHCR scan reports refer to the repackaged manifest, not the
+upstream manifest digest.
+The first Silo scan reported HIGH CVE-2026-39414 against the inherited `github.com/minio/minio` module identity.
+Silo identifies commit `fd69c89` as completing its fix, and that commit is an ancestor of the pinned release; this
+likely reflects fork-version identification, not independent proof that the vulnerability is absent. Review the
+actual report and [Silo's advisory](https://silo.pgsty.com/blog/security/cve-2026-39414/) for each deployment.
 Review [Silo releases](https://github.com/pgsty/silo/releases) and its [security policy](https://github.com/pgsty/silo/security/policy)
 before updating the pin. A new Silo release must be deliberately selected, tested and published; the scheduled build
 does not update this pin automatically.

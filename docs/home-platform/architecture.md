@@ -107,7 +107,8 @@ than separate partitions:
 ```text
 /dev/sda2 (ext4, mounted at /)
 ├── /var/lib/platform/mysql
-└── /var/lib/platform/minio
+├── /var/lib/platform/minio  # retained legacy MinIO data; not mounted by Silo
+└── /var/lib/platform/silo   # active Silo data
 ```
 
 `/var/lib` is used because these directories contain persistent, mutable service state. They are ordinary
@@ -135,7 +136,7 @@ The platform creates the host directories before deploying workloads:
 
 ```bash
 sudo install -d -m 0755 /var/lib/platform/mysql
-sudo install -d -m 0755 /var/lib/platform/minio
+sudo install -d -m 0755 /var/lib/platform/silo
 ```
 
 Workload-specific ownership must be applied by the deployment or initialization process. Do not make either path
@@ -196,7 +197,8 @@ query-latency metrics.
 
 ## Shared Silo object-storage requirements
 
-- Run exactly one MinIO workload against `/var/lib/platform/minio`.
+- Run exactly one Silo workload against `/var/lib/platform/silo`; preserve the retained legacy MinIO volume until
+  an operator explicitly decides its disposition.
 - Give every application a private bucket, a dedicated application account, and a bucket-scoped least-privilege
   policy. Gugum uses `gugum-media`; another application must not store objects in that bucket.
 - Keep MinIO root credentials in a platform-owned Secret and never inject them into application workloads.
@@ -204,7 +206,8 @@ query-latency metrics.
 - Keep object keys server-generated where the application requires authorization or ownership guarantees.
 - Do not allow any non-MinIO process to read, rename, delete, back up, or otherwise manipulate files inside the MinIO
   data directory.
-- Custom image defaults use GHCR `latest` with pull-on-start; review builds before rollout and record the image digest for rollback. See [image operations](images.md).
+- The Silo image default pins an upstream OCI digest; platform helper images use GHCR `latest` with pull-on-start.
+  Review builds before rollout and record image digests for rollback. See [image operations](images.md).
 - Configure CORS per approved browser origin and keep all buckets private. Issue short-lived signed URLs only after
   application authorization.
 - Gugum's approved local browser origins include `http://hehmde-pi.local:8080`; `:18080` is also retained for an
@@ -213,12 +216,17 @@ query-latency metrics.
 The initial resource envelope is a 1 GiB memory request, a 2 GiB memory limit, a 250 millicore CPU request, and a
 one-core CPU limit. Preview processing belongs to Gugum rather than MinIO and must remain bounded independently.
 
-The platform image workflow publishes the independently maintained PGSTY Silo fork of MinIO as its desired object
-store. Existing deployments may still run the previous MinIO image until explicitly upgraded. Silo retains the existing
-`minio` Kubernetes service, Secret and data-path names as compatibility identifiers, rather than changing the
+The platform uses the independently maintained PGSTY Silo fork of MinIO as its object store. The Pi runs the
+source-controlled transition chart with its separate retained Silo PVC. Silo retains the existing
+`minio` Kubernetes service and Secret names as compatibility identifiers, rather than changing the
 application-facing S3 contract. The pinned upstream release and image publication process are documented in
 [image operations](images.md). Review the fork's security advisories and deliberately update the pin; rebuilding
 an unchanged release alone does not deliver server security fixes.
+
+The Pi's historical Helm release still owns Gugum resources. Its transition chart is maintained at
+`home-platform/helm/silo-transition`; do not upgrade that release directly to the current platform chart until
+the application-resource ownership migration is rehearsed. The old MinIO PVC is retained separately and is not
+a backup of new Silo writes. Existing database records may refer to objects that were in the old store.
 
 ## Credentials and provisioning
 

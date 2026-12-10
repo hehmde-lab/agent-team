@@ -92,7 +92,7 @@ Create platform-owned storage directories before Kubernetes:
 
 ```bash
 sudo install -d -m 0755 /var/lib/platform/mysql
-sudo install -d -m 0755 /var/lib/platform/minio
+sudo install -d -m 0755 /var/lib/platform/silo
 ```
 
 ## Enable the required Raspberry Pi cgroups
@@ -143,7 +143,7 @@ Do not expose `/etc/rancher/k3s/k3s.yaml`. It is a cluster-administrator credent
 
 ## Make platform images available
 
-The platform pulls ARM64 images from GHCR; see [platform image builds](../images.md)
+The platform pulls the pinned ARM64 Silo image from Docker Hub and helper images from GHCR; see [platform image builds](../images.md)
 for publication, private package access, update, and rollback. Wait for a successful image workflow
 before the first deployment and ensure the Pi can reach the registry. For private packages, create
 an image pull Secret in the platform namespace and configure it on both charts as described there.
