@@ -27,7 +27,7 @@ registry pull Secret in the `gugum` namespace. `platform-values.yaml` references
 `ghcr-pull` Secret in the `platform` namespace for provisioning Jobs. Both Secrets must be created and rotated
 separately. Do not put registry credentials in values. The single values file defaults to local `hehmde-pi.local`
 routing. For Tailscale, pass `-TailscaleFqdn gugum.<tailnet>.ts.net` to the deployment script; it enables the
-Tailscale ingress, disables the local routes and sets the HTTPS media endpoint.
+Tailscale ingress alongside the local routes and adds its HTTPS origin to the media-signing allowlist.
 To roll back, deploy an earlier complete
 release manifest and retain its referenced images.
 

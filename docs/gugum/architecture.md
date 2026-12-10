@@ -169,7 +169,9 @@ The defaults in `application.properties` use an in-memory H2 database. The `k8s`
 | `GUGUM_JWT_TTL_SECONDS` | Access-token lifetime; default 3600. |
 | `GUGUM_BOOTSTRAP_OWNER_EMAIL`, `GUGUM_BOOTSTRAP_OWNER_PASSWORD` | Initial owner account values. |
 | `GUGUM_MEDIA_S3_ENDPOINT` | Backend-reachable Silo endpoint, for example internal service DNS. |
-| `GUGUM_MEDIA_PUBLIC_ENDPOINT` | Browser origin used while signing Silo URLs: `https://gugum.<tailnet>.ts.net` in production. The proxy preserves this host. |
+| `GUGUM_MEDIA_PUBLIC_ENDPOINT` | Default browser origin for signing Silo URLs when no request-specific origin list is configured or no request is active. |
+| `GUGUM_MEDIA_PUBLIC_ENDPOINTS` | Comma-separated allowed browser origins. The backend matches the request Host to a configured authority and signs for that origin. |
+| `GUGUM_MEDIA_ADDITIONAL_PUBLIC_ENDPOINT` | Optional additional allowed origin, used by the deployment script for the Tailscale HTTPS hostname. |
 | `GUGUM_MEDIA_PUBLIC_PATH_PREFIX` | Browser-facing media route prepended after signing; `/media` for the shared origin, empty for direct local Compose Silo. The ingress removes this prefix before Silo validates the signature. |
 | `GUGUM_MEDIA_ACCESS_KEY`, `GUGUM_MEDIA_SECRET_KEY` | Restricted credentials for the private `gugum-media` bucket. Kubernetes reads them from `gugum-platform-secret`; platform root credentials are never supplied to Gugum. |
 | `GUGUM_MEDIA_BUCKET` | Private bucket, default `gugum-media`. |
@@ -221,7 +223,7 @@ shared-service versions, ingress infrastructure, and backup procedures.
   restricted to the private `gugum-media` bucket.
 - `gugum-platform-secret` supplies `MYSQL_USERNAME`, `MYSQL_PASSWORD`, `SILO_ACCESS_KEY`, and `SILO_SECRET_KEY`.
   Platform administrator credentials never enter the Gugum namespace.
-- The checked-in values use the Pi local ingress at `http://hehmde-pi.local`. With `-TailscaleFqdn`, a standalone Tailscale Ingress exposes the frontend at `https://gugum.<tailnet>.ts.net` with `/gugum`, `/gugum/api`, and `/media`. The frontend proxy removes `/media` before forwarding to Silo and preserves the host, method, body, and query needed for signatures. The ingress has no Funnel enabled.
+- The checked-in values use the Pi local ingress at `http://hehmde-pi.local`. With `-TailscaleFqdn`, a standalone Tailscale Ingress additionally exposes the frontend at `https://gugum.<tailnet>.ts.net` with `/gugum`, `/gugum/api`, and `/media`; local routes remain active. The backend signs for the request's configured allowed origin, and rejects unknown hosts. The frontend proxy removes `/media` before forwarding to Silo and preserves the host, method, body, and query needed for signatures. The ingress has no Funnel enabled.
 - Local Kind host ports remain `8080` and `8443` when configured by the platform.
 - Local Kind deployments require separately supplied values for their browser origin and Traefik routes; no Kind override is included.
 - An operator manually runs the Home Platform GitHub Actions workflow to build and scan both ARM64 application images from components in

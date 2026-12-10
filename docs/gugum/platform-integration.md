@@ -36,7 +36,7 @@ The Pi deployment script selects a published image release manifest and upgrades
 The Pi now uses the shared application chart for Gugum and the shared platform chart for platform services.
 Its single `platform-values.yaml` uses `hehmde-pi.local`, disables Tailscale ingress by default, and references
 the two namespace-specific GHCR pull Secrets. For private access, use `deploy-pi.ps1 -TailscaleFqdn` to enable
-Tailscale and switch the media origin and routes together. Gugum revision 12 has `infrastructure.runProvisionJobs: false` to avoid changing existing
+Tailscale alongside the local routes and add its HTTPS origin to the media-signing allowlist. Gugum revision 12 has `infrastructure.runProvisionJobs: false` to avoid changing existing
 accounts during the transfer. A normal deployment using the application values file restores the
 default `true`; do not use `--reuse-values` indefinitely or provisioning jobs remain disabled.
 

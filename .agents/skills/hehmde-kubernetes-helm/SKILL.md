@@ -17,6 +17,8 @@ For chart changes check namespaces, Secret and ConfigMap references, service end
 
 Preserve the shared host routing: `/gugum`, `/gugum/api`, and `/media`. For signed media, remove only the intended `/media` prefix and preserve host, query, method and body. Coordinate and document changes to either side of the contract.
 
+When local and Tailscale ingress coexist, preserve both routes and verify media is signed for each configured request origin; never trust an arbitrary forwarded host when choosing an origin.
+
 When transferring resources between Helm releases, rehearse the complete old-to-new upgrade sequence, not only takeover. Helm v4 on the Pi deleted transferred resources when the adopting chart removed the live `helm.sh/resource-policy: keep` annotation before the old release dropped them, even though the old stored manifest contained it. Keep the live annotation through the old release upgrade, verify resource existence and ownership, and remove it only afterward; retain a tested recovery path.
 
 Use `helm lint` and `helm template` on each affected chart with relevant non-secret values when available; inspect rendered resources without exposing secrets. Validate any changed Kind override as well. Report actual commands and limitations; rendering alone does not establish cluster behavior. For live rollout use the existing deployment runbook and the task's authorization, with an appropriate recovery path.
