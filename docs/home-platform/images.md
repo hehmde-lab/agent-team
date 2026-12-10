@@ -1,16 +1,17 @@
 # Platform image builds
 
-The Home Platform GitHub Actions workflow builds `linux/amd64` and `linux/arm64` images and
+The Home Platform GitHub Actions workflow builds `linux/arm64` images and
 publishes them to `ghcr.io/hehmde-lab/home-platform/{minio,mc,kubectl}`. A successful run is
 required before the charts' default `latest` references can be pulled. Image publication and
 package visibility are managed in GitHub; checking in the workflow does not publish images or
 make packages public. The workflow rebuilds periodically and can be run manually, but deployment
 and restart remain operator actions. Each image is first pushed under a run-specific tag, then
-Trivy scans its `linux/amd64` and `linux/arm64` variants for OS and library vulnerabilities.
+Trivy scans its `linux/arm64` image for OS and library vulnerabilities. The published images are
+intended for the ARM64 Raspberry Pi and cannot be used directly on AMD64 hosts.
 HIGH and CRITICAL findings, including issues without a known fix, are reported but do not block
 promotion to `latest`. A scan or infrastructure error fails the job and prevents promotion.
 Each completed scan uploads a `trivy-<image>`
-Actions artifact with per-architecture JSON reports and the image digest, retained for 30 days;
+Actions artifact with the ARM64 JSON report and the image digest, retained for 30 days;
 the job log includes a concise findings summary. Build or scanner setup failures may prevent
 report creation. Reports are not uploaded to GitHub code scanning. Review findings and assess
 exposure before deploying; promotion does not mean an image is free of vulnerabilities. The candidate
@@ -63,7 +64,7 @@ used by application workloads.
 Before changing an image pin:
 
 1. Review upstream release/security notes and repository maintenance status.
-2. Build both `linux/amd64` and `linux/arm64` images.
+2. Build the `linux/arm64` image.
 3. Run the Gugum provisioning Jobs against an isolated MinIO instance.
 4. Verify signed upload, stat, preview creation, download, deletion, quota, and backup/restore.
 5. Record the new source tag and why it is safe to adopt.

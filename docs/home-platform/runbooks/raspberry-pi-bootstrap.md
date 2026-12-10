@@ -143,7 +143,7 @@ Do not expose `/etc/rancher/k3s/k3s.yaml`. It is a cluster-administrator credent
 
 ## Make platform images available
 
-The platform pulls multi-architecture images from GHCR; see [platform image builds](../images.md)
+The platform pulls ARM64 images from GHCR; see [platform image builds](../images.md)
 for publication, private package access, update, and rollback. Wait for a successful image workflow
 before the first deployment and ensure the Pi can reach the registry. For private packages, create
 an image pull Secret in the platform namespace and configure it on both charts as described there.
