@@ -5,29 +5,27 @@ Existing platform releases require a tested ownership migration before upgrading
 
 ## Deploy a versioned release to the Raspberry Pi
 
-`VERSION` is the shared image-release version for the frontend and backend. `scripts/deploy-pi.ps1` builds both Linux
-ARM64 OCI archives with that tag, copies them to the Pi, imports them into K3s containerd, upgrades Helm, then restarts
-both workloads. This also makes a same-version redeployment use the newly imported images instead of retaining old Pods.
-
-From the repository root, run:
+The application image workflow builds the frontend and backend for Linux ARM64 and records their exact
+image digests in a release manifest. Wait for the workflow to succeed and review its scan reports before
+deploying. Download the `release-manifest` Actions artifact (`release.json`) from the chosen run, then run:
 
 ```powershell
-.\scripts\deploy-pi.ps1 -PiTarget <pi-user>@hehmde-pi.local -TailscaleFqdn gugum.<tailnet>.ts.net
+.\scripts\deploy-pi.ps1 -ReleaseManifest C:\path\to\release.json -TailscaleFqdn gugum.<tailnet>.ts.net
 ```
 
-If the platform kubeconfig has a different path, pass it explicitly:
+The manifest is also stored durably in `ghcr.io/hehmde-lab/gugum/release:run-<run-id>-<attempt>`.
+To recover its `release.json` after the Actions artifact expires, authenticate to GHCR if needed, pull
+that image with `docker pull --platform linux/arm64 <release-image>`, create a container with `docker create
+<release-image>`, copy `/release.json` out with `docker cp`, and remove the temporary container with
+`docker rm`. Retain the registry release artifact and its referenced component digests for rollback.
 
-```powershell
-.\scripts\deploy-pi.ps1 -PiTarget <pi-user>@hehmde-pi.local -TailscaleFqdn gugum.<tailnet>.ts.net -Kubeconfig C:\path\to\home-platform.yaml
-```
-
-The script requires Docker Desktop with Buildx, OpenSSH `scp`/`ssh`, Helm, kubectl, and a home-platform checkout. Pass `-PlatformChart` if its shared application chart is not at the default workspace path. On its first run it creates a
-dedicated unencrypted deployment key at `~/.ssh/gugum-deploy` and uses your existing SSH authentication once to add
-its public key to the Pi account. That can be a password or an existing SSH key, depending on the Pi configuration.
-Later `ssh` and `scp` commands use the deployment key non-interactively; no password is stored or passed on a command
-line. Pass `-SshKeyPath` to use a different already-authorized key. It waits for both rollouts and prints the image
-tags actually configured on the deployments. OCI archives are kept only locally in the ignored
-`.deploy-artifacts/` directory; successfully imported Pi copies are removed.
+The script requires Helm, kubectl, a kubeconfig for the target cluster, and a Home Platform checkout
+with the digest-aware application chart. Pass `-PlatformChart` or `-Kubeconfig` if the defaults differ.
+It validates the manifest, upgrades the release using its exact backend and frontend digests, and waits
+for both rollouts. The Pi must be able to pull the images from GHCR. If packages are private, create a
+registry pull Secret in the `gugum` namespace and refer to it using `imagePullSecrets` in a non-secret
+values override passed with `-ValuesFile`. Do not put registry credentials in values. To roll back, deploy an earlier complete
+release manifest and retain its referenced images.
 
 ## Install
 
@@ -62,8 +60,7 @@ not reset an existing owner's password.
 helm upgrade --install gugum C:\prog\home-platform\helm\application --namespace gugum --values .\platform-values.yaml --set-string tailscaleIngress.fqdn=gugum.<tailnet>.ts.net --wait --wait-for-jobs --timeout 10m
 ```
 
-If an earlier install left Pods in `ImagePullBackOff`, importing the matching images above is sufficient; restart the
-workloads to retry immediately:
+If an install leaves Pods in `ImagePullBackOff`, check the image digest, registry access, and namespace pull Secret. After correcting the cause, restart the workloads to retry immediately:
 
 ```powershell
 kubectl --kubeconfig $platformKubeconfig rollout restart deployment/gugum-backend -n gugum

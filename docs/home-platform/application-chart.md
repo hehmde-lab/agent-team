@@ -22,6 +22,21 @@ Existing releases need a rehearsed Helm ownership migration, particularly when r
 currently owned by another release. Do not assume `--take-ownership` keeps an old release from
 deleting a resource in its stored manifest. The chart has not been validated against a live cluster.
 
+
+The shared application image workflow reads the caller's `platform-values.yaml`. By default each
+component builds from `./<component>` using `./<component>/Dockerfile`. Optional `build.context` and
+`build.dockerfile` override these paths; `build.enabled: false` explicitly excludes a prebuilt image.
+Buildable component repositories must be `ghcr.io/<owner>/<application-repository>/<component>`.
+The workflow validates paths, builds ARM64 candidates, scans the exact digests, and publishes a release
+manifest for the complete successful build. The application caller grants `contents: read` and
+`packages: write` and pins the shared workflow to a reviewed commit. Private reusable workflows and GHCR
+packages require the appropriate GitHub access settings. Candidate tags are not release approval.
+
+Use `image.digest: sha256:...` to deploy an immutable image digest; it takes precedence over `image.tag`.
+A release manifest records a matching set of application component digests. Retain both the manifest and
+referenced registry images for rollback. Private application images require an `imagePullSecrets` entry
+and a corresponding Secret in the application namespace. Image publication does not deploy workloads.
+
 ## Provisioning
 
 Set `infrastructure.database.enabled` and/or `infrastructure.media.enabled` in application values.

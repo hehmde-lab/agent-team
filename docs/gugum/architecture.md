@@ -224,11 +224,10 @@ shared-service versions, ingress infrastructure, and backup procedures.
 - A standalone Tailscale Ingress exposes the frontend at `https://gugum.<tailnet>.ts.net` with `/gugum`, `/gugum/api`, and `/media`. The frontend proxy removes `/media` before forwarding to MinIO and preserves the host, method, body, and query needed for signatures. The ingress has no Funnel enabled.
 - Local Kind host ports remain `8080` and `8443` when configured by the platform.
 - Local Kind deployments require separately supplied values for their browser origin and Traefik routes; no Kind override is included.
-- `VERSION` is the shared frontend/backend release tag for Pi deployments. `scripts/deploy-pi.ps1` builds both ARM64
-  images, imports them into the Pi's K3s image store, upgrades the Gugum chart, and restarts both workloads so an
-  imported image is used even when the tag is unchanged. For Kind, load both versioned images
-  with `kind load docker-image`, supply an appropriate local values override, then wait for both rollouts before
-  browser verification.
+- A shared GitHub Actions workflow builds and scans both ARM64 application images from components in
+  `platform-values.yaml`. The Pi deployment script installs the exact digest pair recorded in a selected
+  release manifest; the Pi pulls the images from GHCR. For Kind, supply a suitable local values override
+  and compatible images, then wait for both rollouts before browser verification.
 
 ## Known gaps and change guidance
 

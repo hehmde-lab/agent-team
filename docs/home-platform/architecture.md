@@ -18,6 +18,7 @@ chart and that application's consumption manifests have both been applied.
 | `agent-team/docs/home-platform/architecture.md` | Platform decisions, boundaries, and operational requirements. |
 | `agent-team/docs/home-platform/runbooks/` | Raspberry Pi bootstrap, recovery, and recurring operational procedures. |
 | `images/` | Reproducible source builds for platform images that are no longer safely published upstream. |
+| `.github/workflows/publish-application-images.yml` | Reusable ARM64 application image build, scan and release workflow; applications own their component values. |
 | `kind/` | Local multi-project cluster configuration. |
 | `helm/home-platform/` | Shared platform services, storage and generic network policies. |
 | `helm/application/` | Reusable application provisioning, workloads, ConfigMaps and routes, configured by application-owned values. |
