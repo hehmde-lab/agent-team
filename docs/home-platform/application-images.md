@@ -25,26 +25,23 @@ in values or build contexts.
 
 Configure these in [Home Platform Actions secrets and variables](https://github.com/hehmde-lab/home-platform/settings/secrets/actions).
 They belong to the repository running the workflow, not the application repository. Home Platform's
-built-in `GITHUB_TOKEN` cannot automatically read another private repository; the current workflow
-also uses an explicit token for GHCR. Never commit these credentials or put their values in chat.
+built-in `GITHUB_TOKEN` cannot automatically read another private repository. Never commit credentials
+or put their values in chat.
 
 1. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens)
    with resource owner `hehmde-lab`, an appropriate expiration, access to the selected application
    repositories, and **Repository permissions → Contents → Read-only**. Save it as the Home Platform
    repository Actions secret `APPLICATION_SOURCE_TOKEN`. Add future application repositories to its
    selection when onboarding them. Organization policy may require an owner to approve the token.
-2. Create a **classic personal access token** for a GitHub account authorized to create and write
-   the selected application's GHCR packages. Give it `read:packages` and `write:packages` scopes;
-   authorize it for organization SSO if applicable. Save it as the repository Actions secret
-   `GHCR_PUSH_TOKEN`. Existing packages must grant the account access; first publication also needs
-   organization package-creation permission.
-3. Under the Actions **Variables** tab, create the repository variable `GHCR_USERNAME` containing
-   the GitHub username of the account that owns the publishing token.
+The workflow authenticates to GHCR with its built-in `GITHUB_TOKEN` and requests `packages: write`;
+no separately configured registry token or username is required. For existing packages, grant the
+Home Platform repository write access under each package's **Manage Actions access** settings if it
+does not already have access. New package creation also depends on organization policy; package
+linkage or inherited permissions can affect subsequent writes. Verify the first publication for each
+application, including its release package. See [GitHub's package access guidance](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions).
 
-The source token and registry token can have different owners. The fine-grained source token does
-not replace the classic GHCR token in this workflow. Rotate each token before expiry and update its
-secret. GitHub App authentication or use of `GITHUB_TOKEN` for package publishing would require a
-workflow change; neither is implemented here.
+Rotate the source token before expiry and update its secret. GitHub App authentication for source
+checkout would require a workflow change and is not implemented here.
 
 ## Run and deploy
 
