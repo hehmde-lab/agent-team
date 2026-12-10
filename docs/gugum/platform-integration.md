@@ -28,15 +28,16 @@ For a **new** installation, from this repository (adjust the platform checkout p
 $platformRepo = 'C:\prog\home-platform'
 kubectl create namespace gugum --dry-run=client -o yaml | kubectl apply -f -
 # Supply gugum-backend-secret and platform administrator Secrets separately.
-helm upgrade --install gugum "$platformRepo/helm/application" --namespace gugum --values platform-values.yaml --set-string tailscaleIngress.fqdn=gugum.<tailnet>.ts.net --wait --wait-for-jobs --timeout 10m
+helm upgrade --install gugum "$platformRepo/helm/application" --namespace gugum --values platform-values.yaml --wait --wait-for-jobs --timeout 10m
 ```
 
 The Pi deployment script selects a published image release manifest and upgrades infrastructure, workloads and routes in the same release. The application chart renders the selected component digests; private GHCR packages require a pull Secret in the application namespace. Its default shared chart path matches this workspace; pass `-PlatformChart` if it differs. Configure the actual MagicDNS hostname as described in the [private access runbook](../home-platform/runbooks/tailscale-access.md). The Tailscale operator supplies TLS. Keep the database name and media bucket consistent with the infrastructure declaration. The frontend proxy serves `/gugum`, forwards `/gugum/api` to the backend, and forwards `/media` to Silo while preserving host, method, body and query and stripping only `/media`. No local Kind override is included; Kind requires separately supplied local routing and media origin values.
 
 The Pi now uses the shared application chart for Gugum and the shared platform chart for platform services.
-Its local override uses `hehmde-pi.local`, disables Tailscale ingress, and retains the two namespace-specific
-GHCR pull Secrets. Gugum revision 12 has `infrastructure.runProvisionJobs: false` to avoid changing existing
-accounts during the transfer. A normal deployment using the application and Pi values files restores the
+Its single `platform-values.yaml` uses `hehmde-pi.local`, disables Tailscale ingress by default, and references
+the two namespace-specific GHCR pull Secrets. For private access, use `deploy-pi.ps1 -TailscaleFqdn` to enable
+Tailscale and switch the media origin and routes together. Gugum revision 12 has `infrastructure.runProvisionJobs: false` to avoid changing existing
+accounts during the transfer. A normal deployment using the application values file restores the
 default `true`; do not use `--reuse-values` indefinitely or provisioning jobs remain disabled.
 
 **Other existing installations:** do not upgrade an old `home-platform` release using the new chart, or merge an existing separate provisioning or routes release into Gugum, without a rehearsed ownership transfer.

@@ -10,7 +10,7 @@ image digests in a release manifest. Wait for the workflow to succeed and review
 deploying. Download the `release-manifest` Actions artifact (`release.json`) from the chosen Home Platform run, then run:
 
 ```powershell
-.\scripts\deploy-pi.ps1 -ReleaseManifest C:\path\to\release.json -ValuesFile .\platform-values-pi.yaml
+.\scripts\deploy-pi.ps1 -ReleaseManifest C:\path\to\release.json
 ```
 
 The manifest is also stored durably in `ghcr.io/hehmde-lab/gugum/release:run-<run-id>-<attempt>`.
@@ -23,11 +23,11 @@ The script requires Helm, kubectl, a kubeconfig for the target cluster, and a Ho
 with the digest-aware application chart. Pass `-PlatformChart` or `-Kubeconfig` if the defaults differ.
 It validates the manifest, upgrades the release using its exact backend and frontend digests, and waits
 for both rollouts. The Pi must be able to pull the images from GHCR. If packages are private, create a
-registry pull Secret in the `gugum` namespace and refer to it using `imagePullSecrets` in a non-secret
-values override passed with `-ValuesFile`. The Pi override `platform-values-pi.yaml` also references a separate
-`ghcr-pull` Secret in the `platform` namespace for the application chart's provisioning Jobs. Both Secrets
-must be created and rotated separately. Do not put registry credentials in values. The Pi override uses local
-`hehmde-pi.local` routing; for a Tailscale deployment use a suitable override and provide `-TailscaleFqdn`.
+registry pull Secret in the `gugum` namespace. `platform-values.yaml` references that Secret and a separate
+`ghcr-pull` Secret in the `platform` namespace for provisioning Jobs. Both Secrets must be created and rotated
+separately. Do not put registry credentials in values. The single values file defaults to local `hehmde-pi.local`
+routing. For Tailscale, pass `-TailscaleFqdn gugum.<tailnet>.ts.net` to the deployment script; it enables the
+Tailscale ingress, disables the local routes and sets the HTTPS media endpoint.
 To roll back, deploy an earlier complete
 release manifest and retain its referenced images.
 
@@ -61,7 +61,7 @@ process memory. The owner is created only when that email does not already exist
 not reset an existing owner's password.
 
 ```powershell
-helm upgrade --install gugum C:\prog\home-platform\helm\application --namespace gugum --values .\platform-values.yaml --set-string tailscaleIngress.fqdn=gugum.<tailnet>.ts.net --wait --wait-for-jobs --timeout 10m
+helm upgrade --install gugum C:\prog\home-platform\helm\application --namespace gugum --values .\platform-values.yaml --wait --wait-for-jobs --timeout 10m
 ```
 
 If an install leaves Pods in `ImagePullBackOff`, check the image digest, registry access, and namespace pull Secret. After correcting the cause, restart the workloads to retry immediately:
@@ -91,4 +91,4 @@ Install the shared platform first, then the application release containing provi
 | `infrastructure` | Required shared database and/or private bucket and restricted credentials. |
 | `routes` | Service-owned routes and target namespaces. |
 
-Use a non-secret override file for each environment and pass it with `--values`; use `--set` for a one-off scalar input. Do not put passwords, access keys, JWT secrets, or TLS material in values files. The service declaration creates the restricted credential Secret; the application chart creates the contract ConfigMap. Route resources in `platform` require permission to manage those resources in both namespaces.
+Keep application settings together in `platform-values.yaml`; use the deployment script's scalar options for environment-specific details. Do not put passwords, access keys, JWT secrets, or TLS material in values files. The service declaration creates the restricted credential Secret; the application chart creates the contract ConfigMap. Route resources in `platform` require permission to manage those resources in both namespaces.

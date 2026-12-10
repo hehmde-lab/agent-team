@@ -221,7 +221,7 @@ shared-service versions, ingress infrastructure, and backup procedures.
   restricted to the private `gugum-media` bucket.
 - `gugum-platform-secret` supplies `MYSQL_USERNAME`, `MYSQL_PASSWORD`, `SILO_ACCESS_KEY`, and `SILO_SECRET_KEY`.
   Platform administrator credentials never enter the Gugum namespace.
-- A standalone Tailscale Ingress exposes the frontend at `https://gugum.<tailnet>.ts.net` with `/gugum`, `/gugum/api`, and `/media`. The frontend proxy removes `/media` before forwarding to Silo and preserves the host, method, body, and query needed for signatures. The ingress has no Funnel enabled.
+- The checked-in values use the Pi local ingress at `http://hehmde-pi.local`. With `-TailscaleFqdn`, a standalone Tailscale Ingress exposes the frontend at `https://gugum.<tailnet>.ts.net` with `/gugum`, `/gugum/api`, and `/media`. The frontend proxy removes `/media` before forwarding to Silo and preserves the host, method, body, and query needed for signatures. The ingress has no Funnel enabled.
 - Local Kind host ports remain `8080` and `8443` when configured by the platform.
 - Local Kind deployments require separately supplied values for their browser origin and Traefik routes; no Kind override is included.
 - An operator manually runs the Home Platform GitHub Actions workflow to build and scan both ARM64 application images from components in

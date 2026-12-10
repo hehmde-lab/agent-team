@@ -11,6 +11,8 @@ For a concise application values starting point, see [application-values.yaml](r
 
 Keep service values concise: prefer suitable chart or Kubernetes defaults over redundant settings, retaining explicit values when needed for behavior, compatibility, or clarity. Compare rendered manifests, including environment overrides, when removing settings.
 
+For Gugum, keep the application deployment configuration together in `platform-values.yaml`; prefer explicit scalar deployment inputs for environment-specific details over introducing another checked-in values file. Verify both the active deployment and alternate routing modes when changing defaults.
+
 For chart changes check namespaces, Secret and ConfigMap references, service endpoints, resource requests, probes, network policies, ARM64 images and persistent volume ownership as applicable. Retain stateful volumes, avoid platform administrator credentials in workloads, and keep actual secrets out of Helm values and output. Keep Silo private; never modify its underlying data files.
 
 Preserve the shared host routing: `/gugum`, `/gugum/api`, and `/media`. For signed media, remove only the intended `/media` prefix and preserve host, query, method and body. Coordinate and document changes to either side of the contract.

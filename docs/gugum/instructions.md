@@ -43,7 +43,7 @@ The repository currently contains:
 - Family images and videos are stored in the platform Silo service, not MySQL. Gugum never mounts or directly manages the platform storage directories.
 - Silo owns its data directory; no FTP, SMB, NFS, or other process may modify Silo object files directly.
 - The reusable local Kind cluster, host storage mounts, ingress controller, TLS, and network configuration are managed by the `home-platform` workspace. Gugum ingress uses one shared host, routing Gugum at `/gugum`, its API at `/gugum/api`, and signed media at `/media` without exposing the bucket publicly.
-- Production browser access uses `https://gugum.<tailnet>.ts.net/gugum` through Tailscale; signed media uses the same host at `/media`. Local Kind routing requires a separately supplied override. The bucket remains private.
+- The checked-in Pi configuration uses `http://hehmde-pi.local`; the deployment script can enable Tailscale at `https://gugum.<tailnet>.ts.net/gugum`, with signed media on the same host at `/media`. Kind may require explicit local routing and media-origin inputs. The bucket remains private.
 - Keep deployment decisions compatible with containerized, self-hosted environments.
 
 ## Working conventions

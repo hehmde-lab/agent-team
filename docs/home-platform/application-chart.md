@@ -8,7 +8,7 @@ Ingress routes, including the namespace of the target Service; set `stripPrefix:
 for a complete example. The `infrastructure` values select optional MySQL and Silo provisioning.
 
 ```sh
-helm template gugum ./helm/application -n gugum -f <gugum-checkout>/platform-values.yaml --set-string tailscaleIngress.fqdn=gugum.<tailnet>.ts.net
+helm template gugum ./helm/application -n gugum -f <gugum-checkout>/platform-values.yaml
 ```
 
 Use Secrets via `env.valueFrom.secretKeyRef`, never values containing passwords or tokens. The

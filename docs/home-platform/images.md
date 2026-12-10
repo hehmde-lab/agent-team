@@ -30,7 +30,7 @@ are private. Do not commit credentials or pass them as Helm values.
 On the Pi, the existing `home-platform` and `gugum` releases reference the `ghcr-pull` Secret in
 their respective namespaces. Those Secrets are separate and must both be updated when the registry
 token rotates. Keep `platform.imagePullSecrets` in the platform release's non-secret values during
-subsequent upgrades. For the application chart, Gugum's `platform-values-pi.yaml` references both
+subsequent upgrades. For the application chart, Gugum's `platform-values.yaml` references both
 namespace-local Secrets, including the one used by platform-namespace provisioning Jobs. The Pi's
 releases now use the canonical shared charts.
 

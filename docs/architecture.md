@@ -10,7 +10,7 @@ authorizes requests and issues short-lived signed media URLs. Applications do no
 administrator credentials or access platform data directories. `/gugum` serves the UI, `/gugum/api`
 serves its API, and `/media` forwards signed requests to the object store, preserving the host, method, body,
 and query while stripping only `/media`. The object store is exposed internally by the `silo` service.
-Production access enters through a standalone Tailscale Ingress; the Gugum frontend proxy routes both paths.
+The checked-in Pi configuration uses local Traefik ingress; the deployment script also supports a standalone Tailscale Ingress. The Gugum frontend proxy routes both paths.
 
 Gugum supplies values to the reusable application chart, which renders workloads, routes, and
 optional infrastructure provisioning. Configuration stays in the owning application repository;
