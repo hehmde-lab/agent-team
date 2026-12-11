@@ -2,17 +2,19 @@
 
 The Home Platform checkout provides `scripts/init-server.sh` and `scripts/setup-home-platform.sh` for a fresh Debian 13 server on amd64 or arm64. Obtain the checkout on the server, then run the scripts in that order as root. The first installs the pinned K3s and Helm versions and creates the platform storage directories. The second creates the administrator Secrets, configures the tailnet, and installs the Home Platform chart and its isolated Tailscale Operator. It does not deploy Gugum.
 
-## Maintain a server checkout
+## Private chart access and upgrades
 
-The setup script maintains a local checkout. From an initial trusted copy on the Pi, run as the Pi administrator with `sudo`:
+Obtain trusted copies of `scripts/setup-home-platform.sh`, `scripts/k3s-encryption-check.sh`, and `scripts/tailscale-bootstrap.py` together. Run `sudo bash scripts/setup-home-platform.sh` from their parent checkout or directory. The setup script installs the latest successfully published private Home Platform OCI chart on a fresh server. If Helm cannot access it, setup prompts for a GitHub username and a classic personal access token with `read:packages` and access to the private package; organization approval or SSO authorization may also be needed. Enter the token at the hidden terminal prompt, never in chat. Helm stores it base64-encoded, not encrypted, in root-only registry configuration for later use.
+
+To upgrade an existing release explicitly, without rerunning setup:
 
 ```bash
-sudo bash scripts/setup-home-platform.sh
+sudo env KUBECONFIG=/etc/rancher/k3s/k3s.yaml HELM_REGISTRY_CONFIG=/root/.config/helm/registry/config.json \
+  helm upgrade home-platform oci://ghcr.io/hehmde-lab/home-platform/charts/home-platform \
+  --namespace platform --reuse-values --wait --timeout 10m
 ```
 
-On each invocation the script fetches the current `main`, prints the resolved commit, checks it out at `~/home-platform`, and continues from that version. It refuses a dirty or unrelated checkout. It prompts without echo for a fine-grained GitHub personal access token restricted to the Home Platform repository with Contents read access. Observe organization approval and expiry requirements. Enter it at the terminal, never in chat or the command line. The token is held in memory for that invocation and not stored for later use. GitHub access is separate from the Tailscale API token and any private container registry access.
-
-Fetching the latest scripts does not itself upgrade an already-deployed Helm release: the existing setup path checks the installed release's rollouts and exits.
+The latest successfully published chart may lag `main` if publication is pending or fails. The command reuses existing values and makes a live upgrade; setup itself only verifies an already installed release. GitHub package access is separate from the Tailscale API token and any image pull credentials required by cluster workloads.
 
 ## Configure platform services
 

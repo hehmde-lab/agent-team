@@ -19,8 +19,7 @@ that image with `docker pull --platform linux/arm64 <release-image>`, create a c
 <release-image> /unused`, copy `/release.json` out with `docker cp`, and remove the temporary container with
 `docker rm`. Retain the registry release artifact and its referenced component digests for rollback.
 
-The script requires Helm, kubectl, a kubeconfig for the target cluster, and a Home Platform checkout
-with the digest-aware application chart. Pass `-PlatformChart` or `-Kubeconfig` if the defaults differ.
+The script requires Helm, kubectl and a kubeconfig for the target cluster. By default it resolves the latest published private application OCI chart; authenticate the operator machine's Helm client to GHCR with package-read access first. Pass `-PlatformChart` to use a local chart or `-Kubeconfig` if the default differs. Chart authentication is separate from Kubernetes image pull Secrets.
 It validates the manifest, upgrades the release using its exact backend and frontend digests, and waits
 for both rollouts. The Pi must be able to pull the images from GHCR. If packages are private, create a
 registry pull Secret in the `gugum` namespace. `platform-values.yaml` references that Secret and a separate
