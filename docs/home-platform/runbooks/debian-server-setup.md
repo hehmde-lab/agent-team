@@ -10,9 +10,9 @@ The setup script maintains a local checkout. From an initial trusted copy on the
 sudo bash scripts/setup-home-platform.sh --repository-commit <full-commit-sha>
 ```
 
-The script prepares a Pi-local deploy key and verifies GitHub's pinned SSH host key. If repository access fails, it displays the public key and stops before platform setup. Register that key as a read-only deploy key in the Home Platform repository, then rerun the same command. The private key stays on the Pi.
+For a clone or commit update, the script prompts without echo for a fine-grained GitHub personal access token restricted to the Home Platform repository with Contents read access. Observe organization approval and expiry requirements. Enter it at the terminal, never in chat or the command line. The token is held in memory for that invocation and not stored for later use.
 
-The script verifies the commit is in the fetched `main` history, then continues from `~/home-platform`; it refuses a dirty or unrelated checkout. Later runs from the verified checkout can omit the commit ID; supply a new full commit ID to update. Repository access is separate from the Tailscale API token and any private container registry access.
+The script verifies the commit is in the fetched `main` history, then continues from `~/home-platform`; it refuses a dirty or unrelated checkout. Later runs from the verified checkout can omit the commit ID and need no GitHub token; supply a new full commit ID to update. GitHub access is separate from the Tailscale API token and any private container registry access.
 
 ## Configure platform services
 
