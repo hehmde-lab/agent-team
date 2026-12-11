@@ -69,3 +69,9 @@ Before changing an image pin:
 3. Run the Gugum provisioning Jobs against an isolated Silo instance.
 4. Verify signed upload, stat, preview creation, download, deletion, quota, and backup/restore.
 5. Record the new source tag and why it is safe to adopt.
+
+## Helm chart publication
+
+Separate workflows publish the `home-platform` and `application` charts as private GHCR OCI packages at `ghcr.io/hehmde-lab/home-platform/charts/home-platform` and `ghcr.io/hehmde-lab/home-platform/charts/application`. Each runs for changes in its own chart directory on `main` and may be dispatched manually. Each uses a monotonically ordered `0.<run-number>.<attempt>` chart version and records the source commit in `appVersion`; CI validates and renders the chart, then checks package visibility. Publication does not deploy or upgrade the Pi.
+
+Private chart pulls require appropriate GHCR package-read authentication. Select a published version deliberately and verify the successful workflow and source SHA before an upgrade; publication can lag `main` if a workflow fails. The existing local-chart setup and deployment procedures remain available.
