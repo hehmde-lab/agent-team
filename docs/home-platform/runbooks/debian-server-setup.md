@@ -2,6 +2,24 @@
 
 The Home Platform checkout provides `scripts/init-server.sh` and `scripts/setup-home-platform.sh` for a fresh Debian 13 server on amd64 or arm64. Obtain the checkout on the server, then run the scripts in that order as root. The first installs the pinned K3s and Helm versions and creates the platform storage directories. The second creates the administrator Secrets, configures the tailnet, and installs the Home Platform chart and its isolated Tailscale Operator. It does not deploy Gugum.
 
+## Maintain a server checkout
+
+The setup scripts use a local checkout and do not themselves require GitHub credentials. For repeatable updates, bootstrap `scripts/setup-repository.sh` from a trusted copy on the Pi. Run it as the Pi administrator without `sudo`:
+
+```bash
+bash scripts/setup-repository.sh --prepare
+```
+
+Register the displayed public key as a read-only deploy key in the Home Platform repository settings; keep the private key on the Pi. Then provide a reviewed full commit ID:
+
+```bash
+bash scripts/setup-repository.sh --checkout <full-commit-sha>
+```
+
+This creates or updates `~/home-platform`, verifies GitHub's pinned SSH host key and checks that the commit belongs to the fetched `main` history. It refuses a dirty or unrelated checkout. Run the existing initialization and setup scripts from that checkout as needed. Repository access is separate from the Tailscale API token and any private container registry access.
+
+## Configure platform services
+
 The setup script prompts without echo for a Tailscale API access token with permission to update the tailnet policy and DNS settings and create OAuth credentials. Create a short-lived token in the Tailscale admin console and revoke it after setup; never commit it or put it in a shell command. The script preserves existing policy and tests it through the API, but existing broad grants remain in effect and must be reviewed before exposing an application. Enabling HTTPS makes certificate names visible in public certificate-transparency logs.
 
 Generated platform administrator credentials are stored in `/root/home-platform-credentials` and Kubernetes Secrets. Back them up securely outside the server; they are required for recovery. This workflow is for a clean installation, not migration of an existing release or stateful data. See the [Raspberry Pi runbook](raspberry-pi-bootstrap.md) for Pi hardware, storage and recovery guidance, and the [Tailscale runbook](tailscale-access.md) for the separate Gugum ingress and access checks.
