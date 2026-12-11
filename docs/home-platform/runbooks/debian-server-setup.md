@@ -4,15 +4,15 @@ The Home Platform checkout provides `scripts/init-server.sh` and `scripts/setup-
 
 ## Maintain a server checkout
 
-The setup script maintains a local checkout. From an initial trusted copy on the Pi, run as the Pi administrator with `sudo` and supply a reviewed full commit ID:
+The setup script maintains a local checkout. From an initial trusted copy on the Pi, run as the Pi administrator with `sudo`:
 
 ```bash
-sudo bash scripts/setup-home-platform.sh --repository-commit <full-commit-sha>
+sudo bash scripts/setup-home-platform.sh
 ```
 
-For a clone or commit update, the script prompts without echo for a fine-grained GitHub personal access token restricted to the Home Platform repository with Contents read access. Observe organization approval and expiry requirements. Enter it at the terminal, never in chat or the command line. The token is held in memory for that invocation and not stored for later use.
+On each invocation the script fetches the current `main`, prints the resolved commit, checks it out at `~/home-platform`, and continues from that version. It refuses a dirty or unrelated checkout. It prompts without echo for a fine-grained GitHub personal access token restricted to the Home Platform repository with Contents read access. Observe organization approval and expiry requirements. Enter it at the terminal, never in chat or the command line. The token is held in memory for that invocation and not stored for later use. GitHub access is separate from the Tailscale API token and any private container registry access.
 
-The script verifies the commit is in the fetched `main` history, then continues from `~/home-platform`; it refuses a dirty or unrelated checkout. Later runs from the verified checkout can omit the commit ID and need no GitHub token; supply a new full commit ID to update. GitHub access is separate from the Tailscale API token and any private container registry access.
+Fetching the latest scripts does not itself upgrade an already-deployed Helm release: the existing setup path checks the installed release's rollouts and exits.
 
 ## Configure platform services
 
