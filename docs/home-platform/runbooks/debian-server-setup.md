@@ -4,19 +4,15 @@ The Home Platform checkout provides `scripts/init-server.sh` and `scripts/setup-
 
 ## Maintain a server checkout
 
-The setup scripts use a local checkout and do not themselves require GitHub credentials. For repeatable updates, bootstrap `scripts/setup-repository.sh` from a trusted copy on the Pi. Run it as the Pi administrator without `sudo`:
+The setup script maintains a local checkout. From an initial trusted copy on the Pi, run as the Pi administrator with `sudo` and supply a reviewed full commit ID:
 
 ```bash
-bash scripts/setup-repository.sh --prepare
+sudo bash scripts/setup-home-platform.sh --repository-commit <full-commit-sha>
 ```
 
-Register the displayed public key as a read-only deploy key in the Home Platform repository settings; keep the private key on the Pi. Then provide a reviewed full commit ID:
+The script prepares a Pi-local deploy key and verifies GitHub's pinned SSH host key. If repository access fails, it displays the public key and stops before platform setup. Register that key as a read-only deploy key in the Home Platform repository, then rerun the same command. The private key stays on the Pi.
 
-```bash
-bash scripts/setup-repository.sh --checkout <full-commit-sha>
-```
-
-This creates or updates `~/home-platform`, verifies GitHub's pinned SSH host key and checks that the commit belongs to the fetched `main` history. It refuses a dirty or unrelated checkout. Run the existing initialization and setup scripts from that checkout as needed. Repository access is separate from the Tailscale API token and any private container registry access.
+The script verifies the commit is in the fetched `main` history, then continues from `~/home-platform`; it refuses a dirty or unrelated checkout. Later runs from the verified checkout can omit the commit ID; supply a new full commit ID to update. Repository access is separate from the Tailscale API token and any private container registry access.
 
 ## Configure platform services
 
