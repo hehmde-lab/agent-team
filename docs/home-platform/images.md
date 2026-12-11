@@ -1,7 +1,7 @@
 # Platform image builds
 
 The Home Platform GitHub Actions workflow builds `linux/arm64` images and
-publishes them to `ghcr.io/hehmde-lab/home-platform/{silo,mc,kubectl}`. A successful run is
+publishes them to `ghcr.io/hehmde-lab/home-platform/{mc,kubectl}`. A successful run is
 required before the helper charts' default `latest` references can be pulled. Image publication and
 package visibility are managed in GitHub; checking in the workflow does not publish images or
 make packages public. The workflow rebuilds periodically and can be run manually, but deployment
@@ -15,7 +15,7 @@ Actions artifact with the ARM64 JSON report and the image digest, retained for 3
 the job log includes a concise findings summary. Build or scanner setup failures may prevent
 report creation. Reports are not uploaded to GitHub code scanning. Review findings and assess
 exposure before deploying; promotion does not mean an image is free of vulnerabilities. The candidate
-run tag is already published and must not be treated as approved. Each image is handled independently, so a failed run can leave the three
+run tag is already published and must not be treated as approved. Each image is handled independently, so a failed run can leave the two
 `latest` tags at different revisions; check all jobs before rollout. Run-specific tags identify a
 build but are still mutable registry tags.
 
@@ -27,18 +27,11 @@ Application provisioning Jobs run in the platform namespace, so their pull Secre
 there; application workloads in other namespaces need their own pull Secrets when their images
 are private. Do not commit credentials or pass them as Helm values.
 
-On the Pi, the existing `home-platform` and `gugum` releases reference the `ghcr-pull` Secret in
-their respective namespaces. Those Secrets are separate and must both be updated when the registry
-token rotates. Keep `platform.imagePullSecrets` in the platform release's non-secret values during
-subsequent upgrades. For the application chart, Gugum's `platform-values.yaml` references both
-namespace-local Secrets, including the one used by platform-namespace provisioning Jobs. The Pi's
-releases now use the canonical shared charts.
+After the fresh Pi reset, the platform release has no `ghcr-pull` Secret and Gugum is not yet installed. Before deploying Gugum with the default private images, create the appropriate namespace-local pull Secrets and retain the non-secret `imagePullSecrets` values. The application chart's provisioning Jobs also need access to the platform namespace's pull Secret.
 
 The helper image defaults use `latest` and `Always`; the Silo deployment pins an upstream image digest and uses
 `IfNotPresent`. Kubernetes pulls when a Pod starts; a new registry push does not restart a running object-store Pod.
-After checking the image workflow, review the
-new build and release notes, verify backups and test compatibility before restarting the Silo
-Deployment in a maintenance window. Provisioning Jobs use the selected image on their next run.
+Before changing the Silo image, review upstream release notes, verify backups and test compatibility before restarting the Silo Deployment in a maintenance window. Provisioning Jobs use the selected image on their next run.
 Helm rollback alone does not restore the prior image when both revisions refer to mutable
 `latest`: record the deployed manifest digest before changing it, then set the relevant chart
 image's `tag` to that full `sha256:...` digest and restart or upgrade. The charts render these
@@ -46,27 +39,16 @@ custom image digests with `@`; retain the registry artifact and test recovery. A
 may use `IfNotPresent` if desired.
 
 Rebuilds refresh only the components that actually change in the pinned base image tags or package
-repositories; they do not update the pinned Silo, `mc`, Go, or kubectl versions automatically,
+repositories; they do not update the pinned `mc`, Go, or kubectl versions automatically,
 and do not guarantee vulnerability fixes. Review alerts and deliberately update source or base
 pins when necessary. The scanner depends on its vulnerability database and cannot guarantee the
 absence of undiscovered issues. Follow the independent Silo project's advisories as well as scanner results.
 
 ## Silo object-storage server
 
-`images/silo/Dockerfile` repackages the upstream PGSTY Silo image at
-`RELEASE.2026-12-07T07-00-00Z`, an independently maintained MinIO fork with
-continuing security releases. The Pi deployment uses this Silo release.
-The Silo image uses a separate `silo` package, and the Kubernetes service is named `silo`.
-The Pi deployment uses the pinned upstream image content directly because the GHCR package is private and
-the platform namespace has no registry pull Secret. The GHCR scan reports refer to the repackaged manifest, not the
-upstream manifest digest.
-The first Silo scan reported HIGH CVE-2026-39414 against the inherited `github.com/minio/minio` module identity.
-Silo identifies commit `fd69c89` as completing its fix, and that commit is an ancestor of the pinned release; this
-likely reflects fork-version identification, not independent proof that the vulnerability is absent. Review the
-actual report and [Silo's advisory](https://silo.pgsty.com/blog/security/cve-2026-39414/) for each deployment.
-Review [Silo releases](https://github.com/pgsty/silo/releases) and its [security policy](https://github.com/pgsty/silo/security/policy)
-before updating the pin. A new Silo release must be deliberately selected, tested and published; the scheduled build
-does not update this pin automatically.
+The Pi deployment pins the public upstream PGSTY Silo image at `RELEASE.2026-12-07T07-00-00Z` by digest. The private Silo repackaging build has been retired; its separate scheduled scan reports are no longer refreshed. Follow the independent project's security advisories and assess the upstream image before changing the pin.
+
+The earlier repackaging scan reported HIGH CVE-2026-39414 against the inherited `github.com/minio/minio` module identity. Silo identifies commit `fd69c89` as completing its fix and that commit is an ancestor of the pinned release; this may reflect fork-version identification, not independent proof that the vulnerability is absent. Review [Silo's advisory](https://silo.pgsty.com/blog/security/cve-2026-39414/), [releases](https://github.com/pgsty/silo/releases) and [security policy](https://github.com/pgsty/silo/security/policy) when assessing updates.
 
 ## S3 provisioning client
 
