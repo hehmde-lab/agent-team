@@ -12,8 +12,7 @@ requests both: the chart creates its database/user, private bucket/policy/quota,
 and narrow per-service network policies. Install shared services and platform administrator Secrets
 first. Provisioning Jobs run concurrently with workload startup. Use `--wait --wait-for-jobs` to
 wait for both: Jobs are ordinary release resources with revision-specific names and do not depend
-on post-install hooks. The application namespace must exist or be created by Helm. Create the
-application-specific `gugum-backend-secret` beforehand.
+on post-install hooks. The application namespace must exist or be created by Helm. After authentik initialization, configure the bootstrap owner through the platform setup phase described in [Gugum Helm](helm.md); the experimental gateway must be verified before exposure.
 
 Each enabled shared service now requires explicit nonempty `clientPodSelectors` in its application infrastructure declaration. Gugum permits its backend to reach MySQL and permits its backend and frontend to reach Silo; the frontend remains necessary for the legacy media proxy. These selectors are combined with the application namespace. The platform separately permits labeled provisioning Jobs and the configured Traefik ingress pods. Kubernetes NetworkPolicies are additive, so any broad namespace exceptions or other policies can widen access; verify the complete installed policy set, pod labels and actual CNI enforcement before relying on this boundary. Pod-label selection also depends on RBAC preventing untrusted users from creating or relabeling pods.
 
@@ -29,7 +28,7 @@ For a **new** installation, from this repository (adjust the platform checkout p
 ```powershell
 $platformRepo = 'C:\prog\home-platform'
 kubectl create namespace gugum --dry-run=client -o yaml | kubectl apply -f -
-# Supply gugum-backend-secret and platform administrator Secrets separately.
+# Configure the bootstrap owner and platform administrator Secrets separately.
 helm upgrade --install gugum "$platformRepo/helm/application" --namespace gugum --values platform-values.yaml --wait --wait-for-jobs --timeout 10m
 ```
 
