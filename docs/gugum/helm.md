@@ -32,7 +32,7 @@ release manifest and retain its referenced images.
 
 ## Install
 
-The experimental platform profile requires a configured bootstrap owner before Gugum starts. After authentik has been initialized, run `sudo bash scripts/setup-home-platform.sh --configure-gugum-owner` on the platform host. Supply the authentik UID of the intended `gugum-users` member, independently verified by the operator. The script checks format, not identity or membership, and writes the non-secret UID to the namespace-local `gugum-bootstrap-owner` ConfigMap. Existing valid configuration is preserved.
+The experimental platform profile opts into the generic platform administrator identity. After authentik is initialized, run `sudo bash scripts/setup-home-platform.sh --configure-platform-administrator` on the platform host and enter the operator-verified immutable authentik UID. The script checks format, not identity or membership, and preserves an existing valid platform identity. The administrator must be admitted by the gateway and belong to `gugum-users`; Gugum then derives OWNER on each request. An authorized platform administrator installs the application chart, which copies the platform identity into the application namespace.
 
 The gateway and its trust boundaries must be verified before exposing Gugum. Sharing lookup includes users after their first successful login. Provisioning Jobs create restricted database and Silo credentials; GHCR pull Secrets remain separate. Deploy using the versioned release procedure above.
 

@@ -16,9 +16,9 @@ sudo env KUBECONFIG=/etc/rancher/k3s/k3s.yaml HELM_REGISTRY_CONFIG=/root/.config
 
 The latest successfully published chart may lag `main` if publication is pending or fails. The command reuses existing values and makes a live upgrade; setup itself only verifies an already installed release. GitHub package access is separate from the Tailscale API token and any image pull credentials required by cluster workloads.
 
-## Configure the Gugum bootstrap owner
+## Configure the platform administrator
 
-After authentik is installed and initialized, run `sudo bash scripts/setup-home-platform.sh --configure-gugum-owner` on the platform host. Enter the independently verified 64-character lowercase authentik UID of the intended `gugum-users` member. The script validates the format, not the user identity or membership, and preserves existing valid owner configuration. The experimental gateway still requires its documented security and integration checks before exposure.
+After authentik is installed and initialized, run `sudo bash scripts/setup-home-platform.sh --configure-platform-administrator` on the platform host. Enter the independently verified 64-character lowercase authentik UID of the platform administrator. The script validates the format, not identity or group membership, and preserves an existing valid configuration. Applications opt in through the generic chart; their administrators must meet each app’s gateway and group requirements. Protect admission policy, bindings, RBAC, workload and exec access, and verify enforcement before use. The experimental gateway still requires its documented security and integration checks before exposure.
 
 ## Configure platform services
 
