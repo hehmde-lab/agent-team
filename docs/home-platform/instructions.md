@@ -16,6 +16,7 @@ Before changing this platform, read:
 - Application repositories own their workloads, schema migrations, object lifecycle, restricted application
   credentials, and manifests that provision their own database/account and bucket/policy/quota.
   They consume platform services over Kubernetes networking and never mount platform data paths.
+- Application-specific onboarding, including selecting initial application owners and managing their configuration, belongs to the application. Platform setup may provide generic infrastructure but must not create or configure application-specific resources.
 - Never commit real credentials, recovery keys, database dumps, object backups, or kubeconfig files.
 - Keep one MySQL workload and one Silo workload attached to their respective data directories.
 - Do not manipulate Silo data files outside the Silo API.
