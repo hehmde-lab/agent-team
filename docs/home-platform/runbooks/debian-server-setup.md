@@ -1,20 +1,12 @@
 # Clean Debian server setup
 
-The Home Platform checkout provides `scripts/init-server.sh` and `scripts/setup-home-platform.sh` for a fresh Debian 13 server on amd64 or arm64. Obtain the checkout on the server, then run the scripts in that order as root. The first installs the pinned K3s and Helm versions and creates the platform storage directories. The second prepares the administrator Secrets, configures the tailnet, and installs the Home Platform chart and its isolated Tailscale Operator. Authentik is configured separately using Helm. It does not deploy Gugum.
+The Home Platform checkout provides `scripts/init-server.sh` and `scripts/setup-home-platform.sh` for Debian 13 on amd64 or arm64. Run initialization first, then setup as root. Initialization prepares K3s, Helm, and storage. Setup prepares platform credentials and installs or upgrades the platform release and its Tailscale operator. Authentik is configured separately using Helm; setup does not deploy Gugum.
 
 ## Private chart access and upgrades
 
-Obtain trusted copies of `scripts/setup-home-platform.sh`, `scripts/k3s-encryption-check.sh`, and `scripts/tailscale-bootstrap.py` together. Run `sudo bash scripts/setup-home-platform.sh` from their parent checkout or directory. The setup script installs the latest successfully published private Home Platform OCI chart on a fresh server. If Helm cannot access it, setup prompts for a GitHub username and a classic personal access token with `read:packages` and access to the private package; organization approval or SSO authorization may also be needed. Enter the token at the hidden terminal prompt, never in chat. Helm stores it base64-encoded, not encrypted, in root-only registry configuration for later use.
+Obtain trusted copies of `scripts/setup-home-platform.sh`, `scripts/k3s-encryption-check.sh`, and `scripts/tailscale-bootstrap.py` together. Run `sudo bash scripts/setup-home-platform.sh` from their parent checkout or directory. The script installs the latest successfully published private Home Platform OCI chart or upgrades an eligible existing managed release. The published chart may lag `main` if publication is pending or fails. Existing release values and credentials are retained. The script refuses downgrades, unmanaged or failed releases, lingering MySQL volumes or workload, and missing Silo storage or administrator credentials. If PostgreSQL storage is absent, it creates a directory only when no PostgreSQL PV or PVC exists. It reuses an existing Tailscale operator OAuth Secret; otherwise it runs Tailscale bootstrap. Review the chart changes, backup and recovery requirements before upgrading stateful services: Helm may alter or remove other resources, and the script does not compare complete manifests. An upgrade is not a database migration.
 
-To upgrade an existing release explicitly, without rerunning setup:
-
-```bash
-sudo env KUBECONFIG=/etc/rancher/k3s/k3s.yaml HELM_REGISTRY_CONFIG=/root/.config/helm/registry/config.json \
-  helm upgrade home-platform oci://ghcr.io/hehmde-lab/home-platform/charts/home-platform \
-  --namespace platform --reuse-values --wait --timeout 10m
-```
-
-The latest successfully published chart may lag `main` if publication is pending or fails. The command reuses existing values and makes a live upgrade; setup itself only verifies an already installed release. GitHub package access is separate from the Tailscale API token and any image pull credentials required by cluster workloads.
+If Helm cannot access the chart, setup prompts for a GitHub username and a classic personal access token with `read:packages` and access to the private package; organization approval or SSO authorization may also be needed. Enter the token at the hidden terminal prompt, never in chat. Helm stores it base64-encoded, not encrypted, in root-only registry configuration for later use. GitHub package access is separate from the Tailscale API token and any image pull credentials required by cluster workloads.
 
 ## Initialize authentik
 
@@ -45,9 +37,9 @@ Install or upgrade the platform chart first with the default empty administrator
 
 ## Configure platform services
 
-The setup script prompts without echo for a Tailscale API access token with permission to update the tailnet policy and DNS settings and create OAuth credentials. Create a short-lived token in the Tailscale admin console and revoke it after setup; never commit it or put it in a shell command. The script preserves existing policy and tests it through the API, but existing broad grants remain in effect and must be reviewed before exposing an application. Enabling HTTPS makes certificate names visible in public certificate-transparency logs.
+When Tailscale OAuth credentials need initial setup, the setup script prompts without echo for a Tailscale API access token with permission to update the tailnet policy and DNS settings and create OAuth credentials. Create a short-lived token in the Tailscale admin console and revoke it after setup; never commit it or put it in a shell command. The script preserves existing policy and tests it through the API, but existing broad grants remain in effect and must be reviewed before exposing an application. Enabling HTTPS makes certificate names visible in public certificate-transparency logs.
 
-Generated platform administrator credentials are stored in `/root/home-platform-credentials` and Kubernetes Secrets. Back them up securely outside the server; they are required for recovery. This workflow is for a clean installation, not migration of an existing release or stateful data. See the [Raspberry Pi runbook](raspberry-pi-bootstrap.md) for Pi hardware, storage and recovery guidance, and the [Tailscale runbook](tailscale-access.md) for the separate Gugum ingress and access checks.
+Generated platform administrator credentials are stored in `/root/home-platform-credentials` and Kubernetes Secrets. Back them up securely outside the server; they are required for recovery. A rerun may upgrade a managed release but does not migrate stateful data. See the [Raspberry Pi runbook](raspberry-pi-bootstrap.md) for Pi hardware, storage and recovery guidance, and the [Tailscale runbook](tailscale-access.md) for the separate Gugum ingress and access checks.
 
 Fresh K3s setup enables Kubernetes Secret encryption with `secretbox` before platform Secrets are created. Both scripts require the server to report an active provider before proceeding. A normal initialization rerun preserves data and reuses only the pinned K3s version with active `secretbox`; incompatible installations, ambiguous partial K3s state and K3s environment overrides are refused. This is not an in-place encryption migration.
 
