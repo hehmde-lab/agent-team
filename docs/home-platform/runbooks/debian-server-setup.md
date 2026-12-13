@@ -1,6 +1,6 @@
 # Clean Debian server setup
 
-The Home Platform checkout provides `scripts/init-server.sh` and `scripts/setup-home-platform.sh` for a fresh Debian 13 server on amd64 or arm64. Obtain the checkout on the server, then run the scripts in that order as root. The first installs the pinned K3s and Helm versions and creates the platform storage directories. The second creates the administrator Secrets, configures the tailnet, and installs the Home Platform chart and its isolated Tailscale Operator. It does not deploy Gugum.
+The Home Platform checkout provides `scripts/init-server.sh` and `scripts/setup-home-platform.sh` for a fresh Debian 13 server on amd64 or arm64. Obtain the checkout on the server, then run the scripts in that order as root. The first installs the pinned K3s and Helm versions and creates the platform storage directories. The second prepares the administrator Secrets, configures the tailnet, and installs the Home Platform chart and its isolated Tailscale Operator. Authentik is configured separately using Helm. It does not deploy Gugum.
 
 ## Private chart access and upgrades
 
@@ -18,9 +18,26 @@ The latest successfully published chart may lag `main` if publication is pending
 
 ## Initialize authentik
 
-On a fresh installation, setup offers to initialize authentik with an operator-supplied HTTPS origin while leaving the gateway disabled. On an existing release, run `sudo bash scripts/setup-home-platform.sh --enable-authentik` in a private terminal; this explicitly upgrades the release with existing values preserved and refuses to run when authorization is already enabled. It generates credentials through the chart's opt-in Job and waits for the Job. Display the generated initial `akadmin` password only in a private terminal with `sudo bash scripts/setup-home-platform.sh --show-authentik-bootstrap-password`. The password is stored in a Kubernetes Secret; restrict access and preserve the Secret, installation identity and PostgreSQL data together for recovery.
+Authentik is optional and is configured separately from initial platform setup. Before proceeding, inspect the current Helm values and confirm `authorization.enabled` is false. Replace the example origin with the exact HTTPS gateway origin. The following explicitly upgrades the existing release, preserving its other values and leaving the gateway disabled:
 
-The Job initializes an administrator UID and is tested in a disposable namespace. Gateway authentication, MFA, backup recovery and Tailscale exposure are not yet validated; configuring an HTTPS origin does not expose or verify them. See the Home Platform chart's `AUTHORIZATION.md` before enabling any gateway.
+```bash
+sudo env KUBECONFIG=/etc/rancher/k3s/k3s.yaml HELM_REGISTRY_CONFIG=/root/.config/helm/registry/config.json \
+  helm upgrade home-platform oci://ghcr.io/hehmde-lab/home-platform/charts/home-platform \
+  --namespace platform --reuse-values \
+  --set identity.authentik.enabled=true --set identity.authentik.bootstrap.automated=true \
+  --set-string identity.authentik.baseUrl=https://platform.example.ts.net \
+  --wait --wait-for-jobs --timeout 25m
+```
+
+Display the generated initial `akadmin` password only in a private terminal:
+
+```bash
+sudo env KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl -n platform get secret platform-authentik \
+  -o jsonpath='{.data.bootstrap-admin-password}' | base64 --decode
+echo
+```
+
+The password is stored in a Kubernetes Secret; restrict access and preserve the Secret, installation identity and PostgreSQL data together for recovery. The Job initializes an administrator UID and is tested in a disposable namespace. Gateway authentication, MFA, backup recovery and Tailscale exposure are not yet validated; configuring an HTTPS origin does not expose or verify them. See the Home Platform chart's `AUTHORIZATION.md` before enabling any gateway.
 
 ## Configure the platform administrator
 
