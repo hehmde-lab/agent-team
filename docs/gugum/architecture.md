@@ -10,7 +10,7 @@ The experimental `platform` Spring profile accepts a gateway-provided authentik 
 
 Gugum is a self-hosted family-memory service. The current release is for one family, while keeping family ownership explicit enough for future multi-family work.
 
-- A memory is metadata in MySQL, never a database blob. Images and videos are private objects in Silo.
+- A memory is metadata in PostgreSQL, never a database blob. Images and videos are private objects in Silo.
 - The system has application roles `OWNER` and `MEMBER`, plus collection permissions `VIEW` and `CONTRIBUTE`.
 - The global **Family memories** collection is visible and contributable by every authenticated user. A private collection belongs to its creator.
 - All browser-facing UI text is Ukrainian. Engineering documentation and code may remain English.
@@ -24,7 +24,7 @@ Gugum is a self-hosted family-memory service. The current release is for one fam
 React + Vite browser UI
   |  /api requests and bounded media uploads (Vite proxy in development)
   v
-Spring Boot API ────────────────> MySQL
+Spring Boot API ────────────────> PostgreSQL
   |
   | stores uploaded media and creates 15-minute signed S3 read URLs
   v
@@ -37,7 +37,7 @@ node-local persistent disk
 
 The reusable home-platform application chart deploys the Gugum backend and frontend in the `gugum` namespace. The frontend is
 a static Nginx container; it serves the SPA under `/gugum` and proxies its same-origin `/api` requests to the
-cluster-internal backend Service. Shared MySQL, Silo, persistent storage, Kind, Raspberry Pi configuration, TLS,
+cluster-internal backend Service. Shared PostgreSQL, Silo, persistent storage, Kind, Raspberry Pi configuration, TLS,
 and the ingress controller are owned by the separate `home-platform` workspace. Gugum owns its routes and infrastructure declaration. Platform administrator Secret values are supplied outside Helm.
 
 ## Repository map
@@ -46,7 +46,7 @@ and the ingress controller are owned by the separate `home-platform` workspace. 
 | --- | --- |
 | `frontend/` | React 18, TypeScript, Vite single-page UI and its Nginx production container. `src/App.tsx` holds the current screen and dialog state; `src/api.ts` is the API client. |
 | `backend/` | Java 21 / Spring Boot 3.4 API, security, domain services, Flyway migrations, and tests. |
-| `backend/src/main/resources/db/migration/` | Ordered MySQL/H2 schema migrations. Never modify an applied migration; add a new one. |
+| `backend/src/main/resources/db/migration/` | Ordered PostgreSQL/H2 schema migrations. Never modify an applied migration; add a new one. |
 | `platform-values.yaml` | Gugum values for the reusable application chart, runtime contract, and routes. The service declaration provisions restricted credentials via the reusable platform chart. |
 | `agent-team/docs/gugum/helm.md` | Deployment and the contract for consuming `home-platform`. |
 | `agent-team/docs/gugum/platform-integration.md` | Gugum's database, bucket, credential, endpoint, and deployment-order contract with `home-platform`. |
@@ -166,7 +166,7 @@ Browse endpoints contain only signed preview URLs. The focused viewer requests o
 
 ## Configuration and local development
 
-The defaults in `application.properties` use an in-memory H2 database. The `k8s` profile (also used by Docker Compose) points to MySQL and enables health probes. Environment values belong in shell variables, a local ignored `.env`, or Kubernetes Secrets; never commit real credentials.
+The default application datasource uses PostgreSQL on localhost; the test profile uses in-memory H2 in PostgreSQL compatibility mode. The `k8s` profile (also used by Docker Compose) points to PostgreSQL and enables health probes. Environment values belong in shell variables, a local ignored `.env`, or Kubernetes Secrets; never commit real credentials.
 
 | Variable | Meaning |
 | --- | --- |
@@ -221,11 +221,11 @@ deployment files. The separate `home-platform` workspace is authoritative for cl
 shared-service versions, ingress infrastructure, and backup procedures.
 
 - Gugum owns its infrastructure declaration, runtime contract, workloads and routes; the platform provides reusable privileged provisioning.
-- MySQL is reached at `mysql.platform.svc.cluster.local:3306`; Flyway migrates only the provisioned
+- PostgreSQL is reached at `postgres.platform.svc.cluster.local:5432`; Flyway migrates only the provisioned
   `family_service` database through the restricted `gugum_app` account.
 - Silo is reached internally at `http://silo.platform.svc.cluster.local:9000`; the backend receives credentials
   restricted to the private `gugum-media` bucket.
-- `gugum-platform-secret` supplies `MYSQL_USERNAME`, `MYSQL_PASSWORD`, `SILO_ACCESS_KEY`, and `SILO_SECRET_KEY`.
+- `gugum-platform-secret` supplies `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `SILO_ACCESS_KEY`, and `SILO_SECRET_KEY`.
   Platform administrator credentials never enter the Gugum namespace.
 - The checked-in values use the Pi local ingress at `http://hehmde-pi.local`. With `-TailscaleFqdn`, a standalone Tailscale Ingress additionally exposes the frontend at `https://gugum.<tailnet>.ts.net` with `/gugum`, `/gugum/api`, and `/media`; local routes remain active. The backend signs for the request's configured allowed origin, and rejects unknown hosts. The frontend proxy removes `/media` before forwarding to Silo and preserves the host, method, body, and query needed for signatures. The ingress has no Funnel enabled.
 - Local Kind host ports remain `8080` and `8443` when configured by the platform.

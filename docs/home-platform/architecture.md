@@ -31,7 +31,7 @@ chart and that application's consumption manifests have both been applied.
 ## Goals and boundaries
 
 - Run several low-traffic family services on one Raspberry Pi without deploying a database and object store per app.
-- Provide one platform-managed MySQL instance and one platform-managed Silo object store.
+- Provide one platform-managed PostgreSQL instance and one platform-managed Silo object store.
 - Isolate applications through databases, database users, buckets, restricted object-store accounts, Kubernetes
   namespaces, and network policy rather than by sharing schemas or storage credentials.
 - Keep persistent state on locally attached SSD storage and keep application containers replaceable.
@@ -39,7 +39,7 @@ chart and that application's consumption manifests have both been applied.
 - Treat the Pi, USB controller, power supply, and SSD as one failure domain. Kubernetes restarts are useful, but they
   do not make a single host or drive highly available.
 
-The platform owns the host OS, Kubernetes runtime, ingress infrastructure, shared MySQL, shared Silo, persistent
+The platform owns the host OS, Kubernetes runtime, ingress infrastructure, shared PostgreSQL, shared Silo, persistent
 storage, ingress controller, platform administrator credentials, monitoring, backup jobs, and reusable provisioning. Each application owns its infrastructure declaration, routing, schema migrations, database contents, Silo object lifecycle, application behaviour, and workloads.
 
 ## Current Raspberry Pi baseline
@@ -66,7 +66,7 @@ paths and filesystem UUIDs when a separate filesystem is introduced.
 - Connect the server through wired Gigabit Ethernet for normal operation.
 - Connect the T5 EVO to a blue USB 3 port and verify that Linux uses UASP with `lsusb -t`.
 - Keep the SSD physically supported so movement cannot interrupt its USB connection.
-- A UPS with clean shutdown support is strongly recommended because MySQL and Silo are write-heavy stateful
+- A UPS with clean shutdown support is strongly recommended because PostgreSQL and Silo are write-heavy stateful
   services.
 
 ### Host requirements
@@ -104,17 +104,17 @@ paths and filesystem UUIDs when a separate filesystem is introduced.
 - Use static `local` PersistentVolumes with node affinity and `Retain` for platform state. Their paths may be
   directories on the root SSD initially and dedicated mounted filesystems later.
 - Label the node with platform-owned storage labels rather than application-owned labels.
-- Do not expose the Kubernetes API, kubelet, MySQL, or the Silo administration console directly to the public
+- Do not expose the Kubernetes API, kubelet, PostgreSQL, or the Silo administration console directly to the public
   internet.
 
 ## Storage model
 
-The initial platform keeps the existing single ext4 root filesystem. MySQL and Silo use separate directories rather
+The initial platform keeps the existing single ext4 root filesystem. PostgreSQL and Silo use separate directories rather
 than separate partitions:
 
 ```text
 /dev/sda2 (ext4, mounted at /)
-├── /var/lib/platform/mysql
+├── /var/lib/platform/postgres
 ├── /var/lib/platform/minio  # retired directory; residual internal metadata may remain
 └── /var/lib/platform/silo   # active Silo data
 ```
@@ -123,13 +123,13 @@ than separate partitions:
 directories in the initial design, even though Kubernetes mounts them into containers. No additional `/etc/fstab`
 entries are required.
 
-This layout avoids a risky offline shrink of the working root filesystem and lets MySQL and Silo share unused
-capacity. Its trade-off is the absence of a hard filesystem boundary: Silo, MySQL, container images, logs, or a
+This layout avoids a risky offline shrink of the working root filesystem and lets PostgreSQL and Silo share unused
+capacity. Its trade-off is the absence of a hard filesystem boundary: Silo, PostgreSQL, container images, logs, or a
 runaway process can consume space needed by the others.
 
 ### Capacity safeguards
 
-- Keep at least 200 GB free on the host SSD for the OS, Kubernetes images, logs, MySQL, temporary preview processing,
+- Keep at least 200 GB free on the host SSD for the OS, Kubernetes images, logs, PostgreSQL, temporary preview processing,
   updates, and operational recovery.
 - The sum of configured Silo bucket quotas must initially remain at or below 1,600 GB. A bucket quota is a
   best-effort application safeguard, not a filesystem boundary.
@@ -143,13 +143,13 @@ runaway process can consume space needed by the others.
 The platform creates the host directories before deploying workloads:
 
 ```bash
-sudo install -d -m 0755 /var/lib/platform/mysql
+sudo install -d -m 0755 /var/lib/platform/postgres
 sudo install -d -m 0755 /var/lib/platform/silo
 ```
 
 Workload-specific ownership must be applied by the deployment or initialization process. Do not make either path
 world-writable. Silo must have exclusive ownership of its data directory; users, backup scripts, SMB/NFS servers,
-and other applications must not edit Silo's internal files. Backups and migrations use the MySQL and S3 APIs.
+and other applications must not edit Silo's internal files. Backups and migrations use the PostgreSQL and S3 APIs.
 
 ## Kubernetes topology
 
@@ -159,7 +159,7 @@ The cluster uses a platform namespace plus one namespace per application:
 Raspberry Pi host
 └── Kubernetes single-node cluster
     ├── platform namespace
-    │   ├── mysql Service + one MySQL workload
+    │   ├── postgres Service + one PostgreSQL workload
     │   ├── silo Service + one Silo workload
     │   ├── platform storage claims
     │   └── monitoring and backup jobs (planned)
@@ -170,15 +170,15 @@ Raspberry Pi host
         └── that application's workloads and Secrets
 ```
 
-Applications consume shared services over Kubernetes networking. They never mount the platform's MySQL or Silo
+Applications consume shared services over Kubernetes networking. They never mount the platform's PostgreSQL or Silo
 host paths. Expected internal service addresses are:
 
 ```text
-mysql.platform.svc.cluster.local:3306
+postgres.platform.svc.cluster.local:5432
 silo.platform.svc.cluster.local:9000
 ```
 
-MySQL is cluster-internal only. The Silo console is cluster-internal and exposed temporarily with a port-forward for
+PostgreSQL is cluster-internal only. The Silo console is cluster-internal and exposed temporarily with a port-forward for
 administration. The S3 API may have a browser-reachable ingress because Gugum uses signed direct uploads and
 downloads; Gugum production uses a private Tailscale Ingress and its frontend proxy, and the bucket remains private. See [private access](runbooks/tailscale-access.md).
 
@@ -187,26 +187,26 @@ restrict database and administrative endpoints from the LAN.
 
 The application chart requires workload-label selectors for each enabled shared service. Platform policies allow labeled provisioning Jobs and configured Traefik ingress pods rather than all platform pods; explicit namespace-wide client exceptions remain possible and widen access. Policies are additive, and selectors do not stop an identity with permission to create or relabel pods from impersonating an allowed workload. Verify RBAC, the complete installed policy set, CNI enforcement, service routing and required provisioning, gateway and application flows before relying on isolation. Helm rendering alone does not verify these properties.
 
-Provisioning Jobs use the `home-platform.hehmde.dev/mysql-client` or `home-platform.hehmde.dev/silo-client` label. Silo ingress allows the configured `networkPolicy.siloIngressPodSelector` in `siloIngressNamespaces`; check that selector against the installed controller. The application and shared-service policies must be deployed as a coordinated change: make sure every application supplies selectors and its narrow policies exist before removing an old broad allowance, and account for old policies that remain additive until removed. Rehearse the rollout and recovery on an isolated cluster before applying it to an existing installation. The Silo console has no general pod ingress allowance; verify the administrative port-forward procedure in the target environment.
+Provisioning Jobs use the `home-platform.hehmde.dev/postgres-client` or `home-platform.hehmde.dev/silo-client` label. Silo ingress allows the configured `networkPolicy.siloIngressPodSelector` in `siloIngressNamespaces`; check that selector against the installed controller. The application and shared-service policies must be deployed as a coordinated change: make sure every application supplies selectors and its narrow policies exist before removing an old broad allowance, and account for old policies that remain additive until removed. Rehearse the rollout and recovery on an isolated cluster before applying it to an existing installation. The Silo console has no general pod ingress allowance; verify the administrative port-forward procedure in the target environment.
 
-Application, MySQL and Silo pods disable automatic service-account token mounting; provisioning Jobs retain their required tokens. Silo drops all capabilities and uses RuntimeDefault seccomp, while its ownership-fixing init container retains the capability needed to change ownership. MySQL and the Gugum Java and NGINX workloads remain non-root hardening exceptions pending image-specific startup and writable-path verification. These chart settings are not evidence of live runtime enforcement.
+Application, PostgreSQL and Silo pods disable automatic service-account token mounting; provisioning Jobs retain their required tokens. Silo drops all capabilities and uses RuntimeDefault seccomp, while its ownership-fixing init container retains the capability needed to change ownership. PostgreSQL and the Gugum Java and NGINX workloads remain non-root hardening exceptions pending image-specific startup and writable-path verification. These chart settings are not evidence of live runtime enforcement.
 
-## Shared MySQL requirements
+## Shared PostgreSQL requirements
 
-- Run exactly one MySQL workload against `/var/lib/platform/mysql`.
-- Give every application a separate database and a separate non-root account. For example, Gugum owns the
+- Run exactly one PostgreSQL workload against `/var/lib/platform/postgres`.
+- Give every application a separate database and a separate non-superuser role. For example, Gugum owns the
   `family_service` database through a dedicated `gugum_app` account.
-- An application's account receives privileges only for its own database. Applications never receive the MySQL root
-  password and cannot create or inspect another application's database.
+- An application's account receives privileges only for its own database. Applications never receive the PostgreSQL administrator
+  password; access to another application's database must be denied, including PostgreSQL default PUBLIC connection privileges.
 - Keep platform administrator credentials in a platform-owned Secret. Put each application's database credentials in
   that application's namespace.
 - Each application runs Flyway or an equivalent migration tool only against its own database.
 - Platform upgrades must preserve compatibility with every hosted application's database driver and migration path.
-- Back up databases consistently through MySQL tools; copying live files from the data directory is not a valid
+- Back up databases consistently through PostgreSQL tools; copying live files from the data directory is not a valid
   logical backup.
 
 The initial resource envelope is a 512 MiB memory request, a 2 GiB memory limit, a 250 millicore CPU request, and a
-one-core CPU limit. These are starting guardrails and must be adjusted from observed working-set, buffer-pool, and
+one-core CPU limit. These are starting guardrails and must be adjusted from observed working-set, buffer-cache, and
 query-latency metrics.
 
 ## Shared Silo object-storage requirements
@@ -251,7 +251,7 @@ Shared infrastructure does not mean shared application credentials:
 
 | Credential | Owner | Consumers |
 | --- | --- | --- |
-| MySQL root/admin | Platform | Platform provisioning and recovery only |
+| PostgreSQL administrator | Platform | Platform provisioning and recovery only |
 | Application database account | Application namespace | That application's workloads only |
 | Silo root/admin | Platform | Platform provisioning and recovery only |
 | Bucket-scoped Silo account | Application namespace | That application's workloads only |
@@ -271,7 +271,7 @@ Partitions, Kubernetes `Retain`, and multiple directories on one SSD are not bac
 single-node, single-drive deployment with no drive redundancy.
 
 - Store at least one encrypted backup on a physically separate device or remote system.
-- Back up each MySQL database with a consistent logical or tested physical procedure.
+- Back up each PostgreSQL database with a consistent logical or tested physical procedure.
 - Back up Silo through S3-aware tooling such as `mc mirror`; never copy its internal data files while it is running.
 - Keep database backups and object backups associated with the same documented recovery point when application
   consistency matters.
@@ -286,7 +286,7 @@ At minimum, the platform must expose or check:
 
 - host temperature, throttling, RAM, swap, filesystem bytes/inodes, and SSD errors;
 - Kubernetes node readiness and `DiskPressure`/`MemoryPressure` conditions;
-- MySQL availability, connections, slow queries, storage growth, and backup age;
+- PostgreSQL availability, connections, slow queries, storage growth, and backup age;
 - Silo health, bucket usage/quota, failed requests, storage growth, and backup age;
 - application dependency health without exposing administrator credentials;
 - certificate expiry if TLS is enabled.
@@ -312,4 +312,4 @@ tested rollback path.
 - [Pinned K3s release](https://github.com/k3s-io/k3s/releases/tag/v1.36.1%2Bk3s1)
 - [Retired community ingress-nginx repository](https://github.com/kubernetes/ingress-nginx)
 - [PGSTY Silo releases](https://github.com/pgsty/silo/releases)
-- [Official MySQL container image](https://hub.docker.com/_/mysql)
+- [Official PostgreSQL container image](https://hub.docker.com/_/postgres)

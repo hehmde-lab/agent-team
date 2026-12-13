@@ -6,7 +6,7 @@ metadata are not backups.
 ## Requirements
 
 - Keep at least one encrypted copy on a physically separate device or remote system.
-- Create consistent MySQL dumps through `mysqldump`; never copy the live MySQL directory as a logical backup.
+- Create consistent PostgreSQL custom-format dumps for each application and Authentik database with `pg_dump -Fc`; never copy the live PostgreSQL directory as a logical backup. Preserve the separately secured administrator credential, database and role definitions, application credentials and Authentik secret key needed to recreate access.
 - Copy Silo objects through its S3 API with `mc mirror`; never copy or edit Silo's internal files while it runs.
 - Record the application, database, bucket, timestamp, tool versions, object count, and dump checksum.
 - Keep recovery/encryption keys separately from the backup media.
@@ -14,7 +14,7 @@ metadata are not backups.
 
 ## K3s datastore and Secret-encryption recovery
 
-Record the actual datastore type first: single-server K3s commonly uses SQLite, while embedded etcd and external databases require different backup and restore procedures. Follow the [K3s datastore backup guide](https://docs.k3s.io/datastore/backup-restore) for the actual configuration; do not assume an etcd snapshot covers SQLite or application MySQL/Silo data. Capture a consistent datastore recovery point with its matching `/var/lib/rancher/k3s/server/token`, server configuration and `/var/lib/rancher/k3s/server/cred/encryption-config.json`. The token and encryption configuration contain sensitive recovery material: store encrypted off host with restricted access, never print or commit them, and retain the matching key versions for every retained datastore backup. Test restoration in an isolated environment before depending on it.
+Record the actual datastore type first: single-server K3s commonly uses SQLite, while embedded etcd and external databases require different backup and restore procedures. Follow the [K3s datastore backup guide](https://docs.k3s.io/datastore/backup-restore) for the actual configuration; do not assume an etcd snapshot covers SQLite or application PostgreSQL/Silo data. Capture a consistent datastore recovery point with its matching `/var/lib/rancher/k3s/server/token`, server configuration and `/var/lib/rancher/k3s/server/cred/encryption-config.json`. The token and encryption configuration contain sensitive recovery material: store encrypted off host with restricted access, never print or commit them, and retain the matching key versions for every retained datastore backup. Test restoration in an isolated environment before depending on it.
 
 Fresh installs enable K3s Secret encryption; this protects Kubernetes Secret values in the datastore, not host-root access, mounted Secrets, application data, or plaintext exports and backups. `k3s secrets-encrypt status` reports provider/rotation state but does not prove all historical records were rewritten. For key rotation or an existing installation, take a verified recovery point first and follow the version-specific [K3s encryption procedure](https://docs.k3s.io/cli/secrets-encrypt); do not remove old keys or discard matching recovery material until the documented rotation and isolated restore checks have succeeded. No live encryption, rotation or restore has been verified by this repository change.
 
@@ -28,34 +28,12 @@ A Gugum recovery test must verify:
 - signed viewing and downloading work without making the bucket public;
 - deleted-memory retention metadata remains correct.
 
-## Safe Gugum MySQL dump on Windows
+## PostgreSQL backup and restore
 
-Do not pipe `mysqldump` through Windows PowerShell into `mysql`; PowerShell can change encoding and corrupt Ukrainian
-text. Create the dump inside the shared MySQL pod and copy its bytes with `kubectl cp`:
+The shared `postgres` service contains separate logical databases for applications and Authentik. Back up each database, including Authentik, and protect the dumps and credentials separately from the cluster. A database dump does not contain cluster roles or Kubernetes Secrets. Preserve the database names, role and grant definitions, and recovery-critical Secrets through the approved encrypted backup process. Do not expose passwords in commands or logs.
 
-```powershell
-$pod = kubectl get pod -n platform -l app.kubernetes.io/name=mysql -o jsonpath='{.items[0].metadata.name}'
-kubectl exec -n platform pod/$pod -- sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --databases family_service --single-transaction --routines --events > /tmp/family_service.sql'
-kubectl cp "platform/${pod}:/tmp/family_service.sql" .\family_service.sql -c mysql
-kubectl exec -n platform pod/$pod -- rm -f /tmp/family_service.sql
-```
+For a consistent Gugum dump, run `pg_dump -Fc` against `family_service` using a suitably authorized account. If using Windows PowerShell, write the dump inside the PostgreSQL pod and transfer its bytes with `kubectl cp`, rather than piping binary output through the shell. Store the result encrypted off host and remove any temporary pod copy after confirming the transfer. Also back up Authentik's database and its secret key and installation identity; losing those can prevent recovery even if the database is available.
 
-Store the resulting file only in the selected encrypted off-host backup destination.
+For recovery, restore into an isolated PostgreSQL instance first. Recreate the intended database and restricted application role, then use `pg_restore --exit-on-error` with ownership and grants appropriate to that role. Restore the matching Secrets and Silo objects, start the application, and perform the verification above. Verify Authentik recovery and sign-in separately. Rehearse the precise commands and role ownership before attempting a production restore; the backup and restore procedure has not yet been tested against this PostgreSQL deployment.
 
-## Safe Gugum MySQL restore
-
-Pause Gugum to prevent concurrent writes, copy the dump into the MySQL pod, import it there, remove the temporary
-copy, and restart the backend:
-
-```powershell
-$pod = kubectl get pod -n platform -l app.kubernetes.io/name=mysql -o jsonpath='{.items[0].metadata.name}'
-kubectl scale -n gugum deployment/gugum-backend --replicas=0
-kubectl cp .\family_service.sql "platform/${pod}:/tmp/family_service.sql" -c mysql
-kubectl exec -n platform pod/$pod -- sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < /tmp/family_service.sql'
-kubectl exec -n platform pod/$pod -- rm -f /tmp/family_service.sql
-kubectl scale -n gugum deployment/gugum-backend --replicas=1
-kubectl rollout status -n gugum deployment/gugum-backend --timeout=300s
-```
-
-Exact automated backup Jobs, retention periods, encryption tooling, and off-host destinations remain to be selected
-before production use.
+Exact automated backup Jobs, retention periods, encryption tooling, and off-host destinations remain to be selected before production use.

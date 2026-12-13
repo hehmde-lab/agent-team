@@ -16,16 +16,16 @@ Before making a non-trivial change, read these documents in order:
 This repository hosts Gugum, a modular family web service with:
 - a React frontend for family-facing workflows
 - a Java and Spring backend for APIs and business rules
-- a MySQL database for shared family data
+- a PostgreSQL database for shared family data
 - Silo object storage for family media, backed by node-local persistent storage
 
 The first product focus is family memory storage. The initial version supports one family and requires role-based authorization from the beginning.
 
-Memories are metadata records in MySQL. Images and videos are private Silo objects; clients upload and download them through short-lived, signed URLs issued by the backend.
+Memories are metadata records in PostgreSQL. Images and videos are private Silo objects; clients upload and download them through short-lived, signed URLs issued by the backend.
 
 ## Current scaffold
 The repository currently contains:
-- a Spring Boot 3.4 backend on Java 21 with Flyway-managed MySQL schema migrations
+- a Spring Boot 3.4 backend on Java 21 with Flyway-managed PostgreSQL schema migrations
 - a React, TypeScript, and Vite frontend with login, collection browsing, access management, direct signed media uploads, and downloads
 - persisted `OWNER` and `MEMBER` accounts, BCrypt password hashing, and signed bearer-token authentication
 - collection-based memory APIs: the global **Family memories** collection is available to everyone; users own private collections and grant `VIEW` or `CONTRIBUTE` access by email or role
@@ -34,13 +34,13 @@ The repository currently contains:
 - a protected memory API for creating/listing memories, moving them to a seven-day deleted-memory bucket, restoring or permanently deleting them, and managing image/video upload completion within a collection
 - a protected bulk-download API that streams selected ready memory media as one ZIP archive
 - a Silo adapter that issues signed view/download URLs and validates completed uploads
-- application values at `platform-values.yaml` consumed by the reusable `home-platform/helm/application` chart; shared MySQL, Silo, storage, provisioning machinery, and local Kind setup live in `home-platform`; Gugum owns its infrastructure declaration and routes
+- application values at `platform-values.yaml` consumed by the reusable `home-platform/helm/application` chart; shared PostgreSQL, Silo, storage, provisioning machinery, and local Kind setup live in `home-platform`; Gugum owns its infrastructure declaration and routes
 
 ## Deployment context
 - The service is intended to run on a home server, initially a local PC and later likely a Raspberry Pi 5.
 - All services are expected to run as Kubernetes containers.
-- The Raspberry Pi host provides shared MySQL and Silo services through the separate `home-platform` workspace and `platform` Kubernetes namespace. Gugum consumes only its restricted database and bucket credentials.
-- Family images and videos are stored in the platform Silo service, not MySQL. Gugum never mounts or directly manages the platform storage directories.
+- The Raspberry Pi host provides shared PostgreSQL and Silo services through the separate `home-platform` workspace and `platform` Kubernetes namespace. Gugum consumes only its restricted database and bucket credentials.
+- Family images and videos are stored in the platform Silo service, not PostgreSQL. Gugum never mounts or directly manages the platform storage directories.
 - Silo owns its data directory; no FTP, SMB, NFS, or other process may modify Silo object files directly.
 - The reusable local Kind cluster, host storage mounts, ingress controller, TLS, and network configuration are managed by the `home-platform` workspace. Gugum ingress uses one shared host, routing Gugum at `/gugum`, its API at `/gugum/api`, and signed media at `/media` without exposing the bucket publicly.
 - The checked-in Pi configuration uses `http://hehmde-pi.local`; the deployment script can additionally enable Tailscale at `https://gugum.<tailnet>.ts.net/gugum`, with signed media on the same host at `/media`. Kind may require explicit local routing and media-origin inputs. The bucket remains private.
@@ -59,7 +59,7 @@ The repository currently contains:
 - Keep environment specific values in configuration files or environment variables.
 - Keep application Helm deployment settings in `platform-values.yaml` or an explicitly supplied, non-secret values override. Reference externally managed Secrets by name/key; never put secret material in Helm values.
 - Use Flyway migrations for every persistent schema change; do not rely on Hibernate schema updates.
-- Do not store media bytes in MySQL. Persist object keys, media metadata, upload status, and ownership/audit metadata only.
+- Do not store media bytes in PostgreSQL. Persist object keys, media metadata, upload status, and ownership/audit metadata only.
 - Generate object keys server-side. Do not expose permanent storage credentials or make the media bucket public.
 - Keep signed URLs short-lived and authorize the API request before issuing them.
 - Every memory addition must select an existing album or create a new one. Multi-file additions create separate memories in that album; the **All memories** grid must render assets individually, not as a package card.

@@ -5,7 +5,7 @@ component names to image, Service ports, replicas, Kubernetes `env`/`envFrom`, p
 and scheduling fields. Each component gets a Deployment and Service named `<release>-<component>`.
 `configMaps` maps names to string-valued data. `routes` declares Traefik strip-prefix middleware and
 Ingress routes, including the namespace of the target Service; set `stripPrefix: false` for paths that must remain unchanged. Refer to Gugum's `platform-values.yaml`
-for a complete example. The `infrastructure` values select optional MySQL and Silo provisioning.
+for a complete example. The `infrastructure` values select optional PostgreSQL and Silo provisioning.
 
 ```sh
 helm template gugum ./helm/application -n gugum -f <gugum-checkout>/platform-values.yaml
@@ -43,7 +43,7 @@ namespace and access administrator Secrets; application workloads receive only t
 The installer needs permissions in both namespaces and must be trusted to select resource names and
 admin Secret references. Existing restricted Secret keys must match the declared resources; missing
 keys fail provisioning and are not replaced. Uninstall does not remove the generated Secret or external
-MySQL and Silo state. Verify backups and rehearse Helm ownership transfers before moving an existing
+PostgreSQL and Silo state. Verify backups and rehearse Helm ownership transfers before moving an existing
 release to this chart. Provisioning jobs are enabled by default; `infrastructure.runProvisionJobs: false`
 temporarily suppresses them for a reviewed migration without removing their supporting resources. This
 option was used during the Pi ownership transfer, so that transfer did not validate live provisioning.

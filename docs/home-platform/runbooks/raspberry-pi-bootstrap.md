@@ -93,7 +93,7 @@ systemctl status fstrim.timer
 Create platform-owned storage directories before Kubernetes:
 
 ```bash
-sudo install -d -m 0755 /var/lib/platform/mysql
+sudo install -d -m 0755 /var/lib/platform/postgres
 sudo install -d -m 0755 /var/lib/platform/silo
 ```
 
@@ -189,14 +189,14 @@ directory and never commit or share it.
    image selection. No manual image archive transfer is required.
 
 3. Create the platform administrator Secrets yourself through the approved secret-management process. The Helm chart
-   expects `platform-mysql-admin` (`MYSQL_ROOT_PASSWORD`) and `platform-silo-admin` (`MINIO_ROOT_USER`,
+   expects `platform-postgres-admin` (`POSTGRES_PASSWORD`) and `platform-silo-admin` (`MINIO_ROOT_USER`,
    `MINIO_ROOT_PASSWORD`) in the `platform` namespace. Create that namespace first with
    `kubectl --kubeconfig $platformKubeconfig create namespace platform --dry-run=client -o yaml | kubectl --kubeconfig $platformKubeconfig apply -f -`.
    Do not pass secret values to Helm. If you are not using an external secret manager yet, create the two Secrets
    from values you supply through a protected prompt:
 
    ```powershell
-   $mysqlRootPassword = Read-Host 'MySQL root password' -AsSecureString
+   $postgresPassword = Read-Host 'PostgreSQL administrator password' -AsSecureString
    $siloRootUser = Read-Host 'Silo root user' -AsSecureString
    $siloRootPassword = Read-Host 'Silo root password' -AsSecureString
    function ConvertTo-Plaintext([Security.SecureString] $value) {
@@ -204,13 +204,13 @@ directory and never commit or share it.
      try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
      finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
    }
-   $mysqlRootPasswordText = ConvertTo-Plaintext $mysqlRootPassword
+   $postgresPasswordText = ConvertTo-Plaintext $postgresPassword
    $siloRootUserText = ConvertTo-Plaintext $siloRootUser
    $siloRootPasswordText = ConvertTo-Plaintext $siloRootPassword
 
-   kubectl --kubeconfig $platformKubeconfig create secret generic platform-mysql-admin -n platform --from-literal=MYSQL_ROOT_PASSWORD=$mysqlRootPasswordText --dry-run=client -o yaml | kubectl --kubeconfig $platformKubeconfig apply -f -
+   kubectl --kubeconfig $platformKubeconfig create secret generic platform-postgres-admin -n platform --from-literal=POSTGRES_PASSWORD=$postgresPasswordText --dry-run=client -o yaml | kubectl --kubeconfig $platformKubeconfig apply -f -
    kubectl --kubeconfig $platformKubeconfig create secret generic platform-silo-admin -n platform --from-literal=MINIO_ROOT_USER=$siloRootUserText --from-literal=MINIO_ROOT_PASSWORD=$siloRootPasswordText --dry-run=client -o yaml | kubectl --kubeconfig $platformKubeconfig apply -f -
-   Remove-Variable mysqlRootPassword,mysqlRootPasswordText,siloRootUser,siloRootUserText,siloRootPassword,siloRootPasswordText
+   Remove-Variable postgresPassword,postgresPasswordText,siloRootUser,siloRootUserText,siloRootPassword,siloRootPasswordText
    ```
 
    The prompts do not echo values or add them to PowerShell history. The plaintext values exist briefly in local
@@ -221,7 +221,7 @@ directory and never commit or share it.
 
    ```powershell
    helm upgrade --install home-platform .\helm\home-platform --kubeconfig $platformKubeconfig --namespace platform --wait --timeout 10m
-   kubectl --kubeconfig $platformKubeconfig rollout status deployment/mysql -n platform --timeout=300s
+   kubectl --kubeconfig $platformKubeconfig rollout status deployment/postgres -n platform --timeout=300s
    kubectl --kubeconfig $platformKubeconfig rollout status deployment/silo -n platform --timeout=300s
    ```
 

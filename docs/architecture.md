@@ -1,11 +1,12 @@
 # Hehmde Lab architecture
 
 The lab runs family services on a shared, self-hosted Kubernetes platform. `home-platform`
-owns K3s, storage, shared MySQL and S3-compatible object storage, the ingress controller, and reusable Helm charts.
+owns K3s, storage, shared PostgreSQL and S3-compatible object storage, the ingress controller, and reusable Helm charts.
+Authentik and each application use separate logical databases and restricted roles on the same server.
 Each application owns its workloads, resource declarations, routes, schema migrations, and
 restricted credentials. The coordinator maintains this overview and the cross-project contract.
 
-Gugum stores metadata in its own MySQL database and media in a private object-storage bucket. Its backend
+Gugum stores metadata in its own PostgreSQL database and media in a private object-storage bucket. Its backend
 authorizes requests and issues short-lived signed media URLs. Applications do not receive platform
 administrator credentials or access platform data directories. `/gugum` serves the UI, `/gugum/api`
 serves its API, and `/media` forwards signed requests to the object store, preserving the host, method, body,
@@ -20,7 +21,7 @@ canonical charts after a staged ownership transfer and recovery of resources rem
 
 ## Authorization implementation in progress
 
-The fresh-install authorization work adds an optional gateway to the Home Platform chart and a Gugum platform identity profile. The selected authentik path is being implemented with Traefik ForwardAuth and a dedicated PostgreSQL store; the earlier Authelia design is superseded for this deployment. Tailscale HTTPS mode uses one `ts.net` hostname and terminates TLS before Traefik; all clients, including on the LAN, require tailnet access. Direct access to Traefik's HTTP entrypoint must be blocked. The gateway is experimental and has not been validated on a cluster; do not treat proxy identity as a security boundary until the required admission, RBAC, routing and network controls have been verified. The previous deployment description above reflects the existing installation, not a completed rollout. See `home-platform/helm/home-platform/AUTHORIZATION.md` for the implementation's current requirements and gaps.
+The fresh-install authorization work adds an optional gateway to the Home Platform chart and a Gugum platform identity profile. The selected authentik path is being implemented with Traefik ForwardAuth and a separate database and role on the shared PostgreSQL server; the earlier Authelia design is superseded for this deployment. Tailscale HTTPS mode uses one `ts.net` hostname and terminates TLS before Traefik; all clients, including on the LAN, require tailnet access. Direct access to Traefik's HTTP entrypoint must be blocked. The gateway is experimental and has not been validated on a cluster; do not treat proxy identity as a security boundary until the required admission, RBAC, routing and network controls have been verified. The previous deployment description above reflects the existing installation, not a completed rollout. See `home-platform/helm/home-platform/AUTHORIZATION.md` for the implementation's current requirements and gaps.
 
 ## Details
 

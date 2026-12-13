@@ -4,7 +4,7 @@ Status: design and initial Helm implementation. The example DSL below is illustr
 
 ## Ownership
 
-`home-platform` owns shared MySQL, Silo, storage, the ingress controller, cluster policy,
+`home-platform` owns shared PostgreSQL, Silo, storage, the ingress controller, cluster policy,
 administrator credentials, and reusable provisioning machinery. It contains no inventory of
 applications, their databases, buckets, routes, or environment-specific settings. Each service
 repository owns a versioned declaration of its required resources, workload settings, and its
@@ -27,7 +27,6 @@ spec:
   database:
     name: family_service
     user: gugum_app
-    collation: utf8mb4_0900_ai_ci
   objectStorage:
     bucket: gugum-media
     policy: read-write-objects
@@ -52,7 +51,7 @@ Implement the DSL first as a schema-validated values file consumed by a reusable
 generic application chart that provisions resources and renders application-owned routes. A service supplies a
 values file and the operator runs Helm with that file; no controller or custom resource is
 required. Render and validate before applying. The schema must reject unknown fields, invalid
-MySQL identifiers and bucket names, unsupported policies, malformed paths, and conflicting
+PostgreSQL identifiers and bucket names, unsupported policies, malformed paths, and conflicting
 routes. Database and object storage should be independently optional. Document resource names,
 defaulting, upgrade compatibility, and what happens when a field is removed or renamed.
 

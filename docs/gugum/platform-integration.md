@@ -1,6 +1,6 @@
 # Home platform integration
 
-`home-platform` owns shared MySQL, Silo, storage, cluster networking and the ingress controller.
+`home-platform` owns shared PostgreSQL, Silo, storage, cluster networking and the ingress controller.
 Gugum declares workloads, routes, and required infrastructure in `platform-values.yaml`.
 The reusable `home-platform/helm/application` chart provisions selected resources and renders the
 workloads and routes as one release. An operator installs it: provisioning Jobs in the platform
@@ -14,11 +14,11 @@ first. Provisioning Jobs run concurrently with workload startup. Use `--wait --w
 wait for both: Jobs are ordinary release resources with revision-specific names and do not depend
 on post-install hooks. The application namespace must exist or be created by Helm. After authentik initialization, configure the bootstrap owner through the platform setup phase described in [Gugum Helm](helm.md); the experimental gateway must be verified before exposure.
 
-Each enabled shared service now requires explicit nonempty `clientPodSelectors` in its application infrastructure declaration. Gugum permits its backend to reach MySQL and permits its backend and frontend to reach Silo; the frontend remains necessary for the legacy media proxy. These selectors are combined with the application namespace. The platform separately permits labeled provisioning Jobs and the configured Traefik ingress pods. Kubernetes NetworkPolicies are additive, so any broad namespace exceptions or other policies can widen access; verify the complete installed policy set, pod labels and actual CNI enforcement before relying on this boundary. Pod-label selection also depends on RBAC preventing untrusted users from creating or relabeling pods.
+Each enabled shared service now requires explicit nonempty `clientPodSelectors` in its application infrastructure declaration. Gugum permits its backend to reach PostgreSQL and permits its backend and frontend to reach Silo; the frontend remains necessary for the legacy media proxy. These selectors are combined with the application namespace. The platform separately permits labeled provisioning Jobs and the configured Traefik ingress pods. Kubernetes NetworkPolicies are additive, so any broad namespace exceptions or other policies can widen access; verify the complete installed policy set, pod labels and actual CNI enforcement before relying on this boundary. Pod-label selection also depends on RBAC preventing untrusted users from creating or relabeling pods.
 
 Existing credentials are reused and never automatically regenerated. If enabling another resource
 on an existing release, its required keys must already be added to the existing restricted Secret;
-the provisioning Job fails explicitly when keys are missing. MySQL passwords must be alphanumeric.
+the provisioning Job fails explicitly when keys are missing.
 No database, bucket, account, or generated Secret is deleted when the release is removed. Names,
 quotas, routes, and credentials must be reviewed by the operator; changing an identifier is not a
 data migration. Do not put passwords or access keys in values.

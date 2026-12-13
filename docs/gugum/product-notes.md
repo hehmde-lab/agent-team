@@ -10,7 +10,7 @@ As a family member, I want to store, organize, and browse family memories safely
 
 - The first release is a single-family experience with `OWNER` and `MEMBER` roles.
 - A global family collection is available to every authenticated user. Users can also own private collections and grant `VIEW` or `CONTRIBUTE` access to people or roles.
-- Memories may have photo/video assets and may be grouped into albums. The media bytes remain outside MySQL in private Silo storage.
+- Memories may have photo/video assets and may be grouped into albums. The media bytes remain outside PostgreSQL in private Silo storage.
 - A multi-file addition creates separate memories. An enabled-by-default switch can group that package in a newly created album; album creation is not a standalone browse-screen action.
 - Family members can browse a latest-memory list or an all-media grid. The grid must show every media file as its own item, including assets that belong to an album.
 - The deployment path remains containerized and self-hosted: local PC first, then a Raspberry Pi with USB-attached Silo storage.
