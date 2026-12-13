@@ -1,6 +1,6 @@
 # Clean Debian server setup
 
-The Home Platform checkout provides `scripts/init-server.sh` and `scripts/setup-home-platform.sh` for Debian 13 on amd64 or arm64. Run initialization first, then setup as root. Initialization prepares K3s, Helm, and storage. Setup prepares platform credentials and installs or upgrades the platform release and its Tailscale operator. Authentik is configured separately using Helm; setup does not deploy Gugum.
+The Home Platform checkout provides `scripts/init-server.sh` and `scripts/setup-home-platform.sh` for Debian 13 on amd64 or arm64. Run initialization first, then setup as root. Initialization prepares K3s, Helm, and storage. Setup prepares platform credentials and installs or upgrades the platform release, including Authentik initialization and its Tailscale operator. Setup does not deploy Gugum or enable the experimental gateway.
 
 ## Private chart access and upgrades
 
@@ -10,16 +10,9 @@ If Helm cannot access the chart, setup prompts for a GitHub username and a class
 
 ## Initialize authentik
 
-Authentik is optional and is configured separately from initial platform setup. Before proceeding, inspect the current Helm values and confirm `authorization.enabled` is false. Replace the example origin with the exact HTTPS gateway origin. The following explicitly upgrades the existing release, preserving its other values and leaving the gateway disabled:
+Setup enables Authentik and its bootstrap Job as part of the Helm deployment, without enabling the experimental gateway. Enter the intended HTTPS gateway origin at the prompt, for example `https://platform.<your-tailnet>.ts.net`. Alternatively supply the non-secret `HOME_PLATFORM_AUTHENTIK_ORIGIN` environment variable to setup. For a Tailscale hostname, enable MagicDNS and HTTPS in the tailnet, select an unused short name, and combine it with the tailnet domain shown on the DNS page. The actual address is assigned when the gateway ingress is created; confirm it matches the configured origin. Initializing Authentik does not create that ingress or make the address accessible.
 
-```bash
-sudo env KUBECONFIG=/etc/rancher/k3s/k3s.yaml HELM_REGISTRY_CONFIG=/root/.config/helm/registry/config.json \
-  helm upgrade home-platform oci://ghcr.io/hehmde-lab/home-platform/charts/home-platform \
-  --namespace platform --reuse-values \
-  --set identity.authentik.enabled=true --set identity.authentik.bootstrap.automated=true \
-  --set-string identity.authentik.baseUrl=https://platform.example.ts.net \
-  --wait --wait-for-jobs --timeout 25m
-```
+On reruns, setup preserves an already initialized identity and its origin. Direct Helm users must set `identity.authentik.enabled=true`, `identity.authentik.bootstrap.automated=true`, and the exact `identity.authentik.baseUrl` on the Helm release; wait for the Jobs as well as workloads. See the chart's `AUTHORIZATION.md`. Do not enable the gateway until the documented security and integration checks have passed.
 
 Display the generated initial `akadmin` password only in a private terminal:
 
