@@ -1,12 +1,10 @@
 # Application image publishing
 
-Home Platform owns the **Publish application images** GitHub Actions workflow. The published workflow
-requires the administrator-managed `APPLICATION_IMAGE_ALLOWED_REPOSITORIES` JSON map to approve the
-selected project and repository. A change to select `hehmde-lab/<project>` by name without the map is
-prepared locally but not yet published. It would allow an authorized dispatcher to build Dockerfiles
-from any organization repository readable by the source token in a package-writing workflow; scope token
-and package access, protect application `main` branches, and restrict dispatch to trusted operators.
-The workflow must be dispatched from the Home Platform default branch and does not deploy applications.
+Home Platform owns a reusable image publishing workflow; an operator dispatches the pinned caller in the
+application repository on `main`. The caller determines the source repository, commit and package namespace;
+there is no central project selector or cross-repository source token. Repository writers and dispatchers are
+trusted to supply Dockerfiles. Restrict those permissions and protect `main` when available; Gugum's `main` was
+observed unprotected. The workflow publishes images but does not deploy applications.
 
 ## Component contract
 
@@ -25,31 +23,20 @@ in values or build contexts.
 
 ## Credentials
 
-Configure these in [Home Platform Actions secrets and variables](https://github.com/hehmde-lab/home-platform/settings/secrets/actions).
-They belong to the repository running the workflow, not the application repository. Home Platform's
-built-in `GITHUB_TOKEN` cannot automatically read another private repository. Never commit credentials
-or put their values in chat.
-
-1. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens)
-   with resource owner `hehmde-lab`, an appropriate expiration, access to the selected application
-   repositories, and **Repository permissions → Contents → Read-only**. Save it as the Home Platform
-   repository Actions secret `APPLICATION_SOURCE_TOKEN`. Add future application repositories to its
-   selection when onboarding them. Organization policy may require an owner to approve the token.
-The workflow authenticates to GHCR with its built-in `GITHUB_TOKEN` and requests `packages: write`;
+The caller's `GITHUB_TOKEN` supplies source read and package write access; no separate source token is
+required. Home Platform must permit private reusable workflow access from organization repositories,
+and the caller must allow the requested token permissions. These settings have not yet been verified.
+Never commit credentials or put their values in chat. The workflow authenticates to GHCR with its built-in `GITHUB_TOKEN` and requests `packages: write`;
 no separately configured registry token or username is required. For existing packages, grant the
-Home Platform repository write access under each package's **Manage Actions access** settings if it
+application repository write access under each package's **Manage Actions access** settings if it
 does not already have access. New package creation also depends on organization policy; package
 linkage or inherited permissions can affect subsequent writes. Verify the first publication for each
 application, including its release package. See [GitHub's package access guidance](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions).
 
-Rotate the source token before expiry and update its secret. GitHub App authentication for source
-checkout would require a workflow change and is not implemented here.
-
 ## Run and deploy
 
-1. Open [Home Platform Actions](https://github.com/hehmde-lab/home-platform/actions), select
-   **Publish application images**, choose **Run workflow** on the default branch, select the project,
-   and run it. Runs for the same project are serialized.
+1. Open the application repository's Actions page, select its image publishing workflow, and choose
+   **Run workflow** on `main`. Runs for the same application are serialized.
 2. Each enabled component is built for `linux/arm64` and pushed under a run-specific candidate tag.
    Trivy scans the exact image digest. HIGH and CRITICAL findings are reported but do not fail the
    run; scanner or build failures prevent release. Review the `trivy-<component>` JSON reports and
