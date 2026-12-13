@@ -10,8 +10,8 @@ The new service-owned infrastructure declaration is described in
 [service-infrastructure-proposal.md](service-infrastructure-proposal.md). Fresh-install chart support
 is present; migration of existing releases has not yet been validated.
 
-The shared identity and authorization gateway design is described in
-[authorization-implementation-design.md](authorization-implementation-design.md); its implementation remains experimental.
+The shared identity and authorization gateway uses Authentik and remains experimental. The earlier
+[authorization implementation proposal](authorization-implementation-design.md) is historical and superseded; use the chart's authorization guide for current behavior.
 
 The Helm chart implements the initial shared-service topology. An application is usable only after the platform
 chart and that application's consumption manifests have both been applied.

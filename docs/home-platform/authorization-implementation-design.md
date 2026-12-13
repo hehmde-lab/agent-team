@@ -1,6 +1,6 @@
 # Platform authorization: fresh-install implementation design
 
-Status: implementation in progress, experimental and not deployed. The initial design below assumes an operator-controlled domain and DNS. For now the user has chosen a Tailscale `ts.net` domain instead: the experimental Home Platform chart offers a Tailscale HTTPS ingress to Traefik and same-host `/authelia` portal. Tailscale terminates TLS; clients need tailnet access, and Traefik's HTTP entrypoint must be isolated from untrusted sources. See `home-platform/helm/home-platform/AUTHORIZATION.md` for the actual mode and outstanding verification. The original TCP and custom-domain option remains described below. Existing data must still be backed up before a cluster rebuild.
+Status: superseded historical proposal. The platform uses Authentik as its sole gateway identity provider; the Authelia design below is not supported deployment guidance. See `home-platform/helm/home-platform/AUTHORIZATION.md` for the current Tailscale gateway, migration precautions and outstanding verification.
 
 ## Components and traffic
 
