@@ -18,7 +18,7 @@ optional infrastructure provisioning. Configuration stays in the owning applicat
 shared infrastructure, chart implementation, and manually dispatched application-image publishing workflow stay in `home-platform`. Application-owned component values select the build inputs and image destinations; published release manifests record the component digests for deployment. Existing releases require
 a rehearsed Helm ownership migration; rendering alone does not verify cluster behavior. The Pi currently runs the shared platform chart; Gugum has not yet been deployed on this fresh installation.
 
-Gugum's single `platform-values.yaml` also holds its gateway declaration. The application chart consumes the complete file; a scoped Home Platform transformation derives gateway values and a convention-based Authentik blueprint from the application declaration, avoiding collisions with platform values. Before rollout, rehearse blueprint import, shared outpost reconciliation and migration; configure the administrator-managed GitHub allowlist before using image publishing.
+Gugum's single `platform-values.yaml` also holds its gateway declaration. The application chart consumes the complete file; a scoped Home Platform transformation derives gateway values and a convention-based Authentik blueprint from the application declaration, avoiding collisions with platform values. Before rollout, rehearse blueprint import, shared outpost reconciliation and migration. Image publishing selects a named repository in the Hehmde Lab organization and requires trusted source, dispatcher and package access.
 
 ## Authorization gateway
 

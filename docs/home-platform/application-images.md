@@ -1,10 +1,12 @@
 # Application image publishing
 
 Home Platform owns the **Publish application images** GitHub Actions workflow. An operator runs it
-manually for an allowlisted application; it does not deploy the application. The current selector
-contains `gugum`, mapped to `hehmde-lab/gugum` on `main`. The workflow must be dispatched from the
-Home Platform default branch. Adding an application requires a reviewed change to both the workflow's
-project options and its repository mapping, as well as source and registry access described below.
+manually for an application; it does not deploy the application. A validated lowercase project name
+selects `hehmde-lab/<project>` on `main`. The workflow must be dispatched from the Home Platform
+default branch. An authorized dispatcher can select any organization repository readable by the source
+token: its Dockerfiles execute in a package-writing workflow. Scope token and package access, protect
+application `main` branches, and restrict dispatch permission to trusted operators. Onboarding also
+requires source and registry access described below.
 
 ## Component contract
 
