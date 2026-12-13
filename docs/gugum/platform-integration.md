@@ -2,6 +2,7 @@
 
 `home-platform` owns shared PostgreSQL, Silo, storage, cluster networking and the ingress controller.
 Gugum declares workloads, routes, and required infrastructure in `platform-values.yaml`.
+It also owns gateway values and an inline Authentik blueprint in the same file. Supply only its nested `gateway` mapping to the platform chart; passing the full application file can override unrelated platform values. See Gugum's `GATEWAY.md` for extraction and the required import, outpost and migration rehearsal before deployment.
 The reusable `home-platform/helm/application` chart provisions selected resources and renders the
 workloads and routes as one release. An operator installs it: provisioning Jobs in the platform
 namespace use administrator Secrets, while Gugum workloads receive only restricted credentials.

@@ -18,6 +18,7 @@ Before changing this platform, read:
   They consume platform services over Kubernetes networking and never mount platform data paths.
 - Application-specific onboarding, including selecting initial application owners and managing their configuration, belongs to the application. Platform setup may provide generic infrastructure but must not create or configure application-specific resources.
 - Keep shared platform charts, defaults, and identity bootstrap independent of any particular application. Application-specific Authentik applications, providers, groups, policies, routes, and their names belong in application-owned configuration; expose only generic integration mechanisms from the platform. Use neutral examples and test fixtures when validating shared infrastructure.
+- Each application maintains one infrastructure values file containing its workload, provisioning, routing, and gateway configuration. Supply only its nested gateway mapping to the platform chart and the complete file to the application chart; keep secrets out of it.
 - Never commit real credentials, recovery keys, database dumps, object backups, or kubeconfig files.
 - Keep one PostgreSQL workload and one Silo workload attached to their respective data directories.
 - Do not manipulate Silo data files outside the Silo API.
