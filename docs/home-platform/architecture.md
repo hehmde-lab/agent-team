@@ -1,6 +1,6 @@
 # Home platform architecture
 
-> The Pi uses an Authentik gateway on Tailscale HTTPS with Traefik isolated behind a ClusterIP service and a proxy-scoped network policy. On 2026-12-13, synthetic tests verified member login and MFA, nonmember denial, identity-header clearing, and selected LAN/Pod bypass denials; the temporary target was removed. The live release is a local chart preview, not yet the published chart. Gugum and its real application/media flows remain undeployed and unverified. See the chart authorization guide for recovery and remaining controls.
+> The Pi uses an Authentik gateway on Tailscale HTTPS with Traefik isolated behind a ClusterIP service and a proxy-scoped network policy. On 2026-12-13, synthetic tests verified member login and MFA, nonmember denial, identity-header clearing, and selected LAN/Pod bypass denials; the temporary target was removed. The live release is Helm revision 15, reconciled to published Home Platform chart 0.10.1. Gugum and its real application/media flows remain undeployed and unverified. See the chart authorization guide for recovery and remaining controls.
 
 This is the canonical architecture for the reusable home-server platform that hosts Gugum and may later host other
 family services. Application repositories contain their workloads and the manifests that consume this platform;

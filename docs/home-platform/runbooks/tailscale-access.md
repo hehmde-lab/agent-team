@@ -1,6 +1,6 @@
 # Private Tailscale access
 
-The Authentik design uses a shared HTTPS gateway, not a standalone Gugum ingress. The Home Platform chart manages the gateway, its Tailscale ProxyGroup and routes; Gugum uses paths on the shared origin. The Pi gateway is enabled using a locally packaged preview chart; Gugum itself is not deployed. Follow the configuration and remaining security checks in `helm/home-platform/AUTHORIZATION.md` in the separate `home-platform` checkout before changing or relying on it.
+The Authentik design uses a shared HTTPS gateway, not a standalone Gugum ingress. The Home Platform chart manages the gateway, its Tailscale ProxyGroup and routes; Gugum uses paths on the shared origin. The Pi gateway is enabled using published Home Platform chart 0.10.1 as Helm revision 15; Gugum itself is not deployed. Follow the configuration and remaining security checks in `helm/home-platform/AUTHORIZATION.md` in the separate `home-platform` checkout before changing or relying on it.
 
 ## Operator and hostname
 
