@@ -57,7 +57,7 @@ The repository currently contains:
 - After completing and verifying a new feature, commit it and push it to the GitHub `main` branch.
 - After every backend change, automatically rebuild and restart the local backend before manual testing so the running service contains the current code.
 - Keep environment specific values in configuration files or environment variables.
-- Keep all application infrastructure and gateway settings together in the single `platform-values.yaml` file. Supply the complete file to the application chart and use the platform's scoped gateway transformation for the platform chart. Reference externally managed Secrets by name/key; never put secret material in Helm values.
+- Keep all application infrastructure and gateway settings together in the single `platform-values.yaml` file, supplied to the application chart. Reference externally managed Secrets by name/key; never put secret material in Helm values.
 - Use Flyway migrations for every persistent schema change; do not rely on Hibernate schema updates.
 - Do not store media bytes in PostgreSQL. Persist object keys, media metadata, upload status, and ownership/audit metadata only.
 - Generate object keys server-side. Do not expose permanent storage credentials or make the media bucket public.
