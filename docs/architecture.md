@@ -11,17 +11,18 @@ authorizes requests and issues short-lived signed media URLs. Applications do no
 administrator credentials or access platform data directories. `/gugum` serves the UI, `/gugum/api`
 serves its API, and `/media` forwards signed requests to the object store, preserving the host, method, body,
 and query while stripping only `/media`. The object store is exposed internally by the `silo` service.
-The checked-in Pi configuration uses local Traefik ingress; the deployment script can add a standalone Tailscale Ingress without removing local access. The Gugum frontend proxy routes both paths, and signed media URLs use the incoming host only when it matches a configured public origin.
+The shared gateway routes the API to the backend and signed media to Silo; the Gugum frontend serves only the single-page app. Signed media URLs use the incoming host only when it matches a configured public origin. The Pi gateway has been tested with temporary synthetic targets, but Gugum itself is not yet deployed or verified end to end.
 
 Gugum supplies values to the reusable application chart, which renders workloads, routes, and
 optional infrastructure provisioning. Configuration stays in the owning application repository;
 shared infrastructure, chart implementation, and manually dispatched application-image publishing workflow stay in `home-platform`. Application-owned component values select the build inputs and image destinations; published release manifests record the component digests for deployment. Existing releases require
-a rehearsed Helm ownership migration; rendering alone does not verify cluster behavior. The Pi now uses both
-canonical charts after a staged ownership transfer and recovery of resources removed during that transfer.
+a rehearsed Helm ownership migration; rendering alone does not verify cluster behavior. The Pi currently runs the shared platform chart; Gugum has not yet been deployed on this fresh installation.
 
-## Authorization implementation in progress
+## Authorization gateway
 
-The Home Platform setup Helm deployment initializes authentik for an HTTPS origin derived from the chosen gateway name and Tailscale DNS suffix while leaving the optional gateway disabled; direct chart consumers explicitly select the identity values. The fresh-install authorization work adds a gateway and a Gugum platform identity profile. The selected authentik path is being implemented with Traefik ForwardAuth and a separate database and role on the shared PostgreSQL server; the earlier Authelia design is superseded for this deployment. Tailscale HTTPS mode uses one `ts.net` hostname and terminates TLS before Traefik; all clients, including on the LAN, require tailnet access. Direct access to Traefik's HTTP entrypoint must be blocked. The gateway is experimental and has not been validated on a cluster; do not treat proxy identity as a security boundary until the required admission, RBAC, routing and network controls have been verified. The previous deployment description above reflects the existing installation, not a completed rollout. See `home-platform/helm/home-platform/AUTHORIZATION.md` for the implementation's current requirements and gaps.
+The Pi runs Authentik with a separate role and database on shared PostgreSQL and a Tailscale HTTPS gateway at `hehmde.tailb26227.ts.net`. Traefik uses a ClusterIP service and accepts ingress only from the labeled Tailscale proxy under the managed network policy. The owner chose to permit tailnet members to reach the gateway; Authentik enforces the application group policy separately. There is no Funnel.
+
+On 2026-12-13, a temporary synthetic target confirmed allowed-user login with MFA and identity headers, denial of a signed-in nonmember, rejection of anonymous forged headers, and removal of authenticated forged headers. Tests also verified that an unrelated Pod and the Pi LAN ports could not reach Traefik, while the labeled proxy could. The synthetic target was removed afterward. This does not verify real Gugum uploads, downloads, API behavior, all RBAC principals, or recovery. The live Helm release is a locally packaged chart preview; publish the reviewed changes before relying on normal GHCR upgrades. See `home-platform/helm/home-platform/AUTHORIZATION.md` for limits and recovery.
 
 ## Details
 

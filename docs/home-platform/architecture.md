@@ -1,6 +1,6 @@
 # Home platform architecture
 
-> Platform setup initializes authentik through the `helm/home-platform` release using an HTTPS origin derived from the chosen gateway name and Tailscale DNS suffix. The optional authorization gateway is experimental and not yet verified on a cluster. For the selected Tailscale HTTPS mode, TLS terminates at the Tailscale ingress and Traefik's HTTP entrypoint must be isolated; clients need tailnet access, including on the LAN. The chart guide specifies identity, RBAC, isolation and verification requirements. Existing deployed routing described below is unchanged until the fresh installation is completed and tested.
+> The Pi uses an Authentik gateway on Tailscale HTTPS with Traefik isolated behind a ClusterIP service and a proxy-scoped network policy. On 2026-12-13, synthetic tests verified member login and MFA, nonmember denial, identity-header clearing, and selected LAN/Pod bypass denials; the temporary target was removed. The live release is a local chart preview, not yet the published chart. Gugum and its real application/media flows remain undeployed and unverified. See the chart authorization guide for recovery and remaining controls.
 
 This is the canonical architecture for the reusable home-server platform that hosts Gugum and may later host other
 family services. Application repositories contain their workloads and the manifests that consume this platform;
