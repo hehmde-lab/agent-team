@@ -1,12 +1,12 @@
 # Application image publishing
 
-Home Platform owns the **Publish application images** GitHub Actions workflow. An operator runs it
-manually for an application; it does not deploy the application. A validated lowercase project name
-selects `hehmde-lab/<project>` on `main`. The workflow must be dispatched from the Home Platform
-default branch. An authorized dispatcher can select any organization repository readable by the source
-token: its Dockerfiles execute in a package-writing workflow. Scope token and package access, protect
-application `main` branches, and restrict dispatch permission to trusted operators. Onboarding also
-requires source and registry access described below.
+Home Platform owns the **Publish application images** GitHub Actions workflow. The published workflow
+requires the administrator-managed `APPLICATION_IMAGE_ALLOWED_REPOSITORIES` JSON map to approve the
+selected project and repository. A change to select `hehmde-lab/<project>` by name without the map is
+prepared locally but not yet published. It would allow an authorized dispatcher to build Dockerfiles
+from any organization repository readable by the source token in a package-writing workflow; scope token
+and package access, protect application `main` branches, and restrict dispatch to trusted operators.
+The workflow must be dispatched from the Home Platform default branch and does not deploy applications.
 
 ## Component contract
 
