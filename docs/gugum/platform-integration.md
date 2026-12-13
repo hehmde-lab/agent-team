@@ -4,6 +4,8 @@
 Gugum declares workloads, routes, and required infrastructure in `platform-values.yaml`.
 It also owns the gateway declaration in the same file. An undeployed chart change creates the registration and routes in the application release after staged setup of the shared platform's protected single-application slot. An administrator must verify Authentik import and outpost membership before separately activating routes; live enforcement and migration remain unverified. See Gugum's `GATEWAY.md` for the staged procedure. Never pass the full application file to the platform chart: its unrelated values can collide with platform settings.
 
+Home Platform provides a resumable operator entry point for these stages on an already bootstrapped shared gateway. It still requires interactive Authentik verification and stops for a separately reviewed legacy application migration; it does not bootstrap a bare cluster. The entry point has not yet been rehearsed end to end.
+
 Gugum opts into shared infrastructure naming conventions and explicitly selects the client components allowed for each service. Its existing database and role names remain explicit; changing a derived persistent name requires a separately rehearsed migration. Component defaults, a shared container security context, and overridable image, ConfigMap, bucket and gateway path conventions reduce repetition. See the application chart README for the contract.
 The reusable `home-platform/helm/application` chart provisions selected resources and renders the
 workloads and routes as one release. An operator installs it: provisioning Jobs in the platform
