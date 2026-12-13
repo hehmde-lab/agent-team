@@ -6,6 +6,8 @@ It also owns the gateway declaration in the same file. An undeployed chart chang
 
 The chart Job verifies the applied blueprint and structural Authentik policy, then reconciles the shared outpost with a scoped service-account token and a single-writer lock. All writers, including administrators, must honor that lock; it cannot prevent concurrent noncooperating changes. Human membership, MFA and real traffic still need verification. Shared platform setup and any legacy application migration are separate operations; the Job does not bootstrap a bare cluster. Actual Pi deployment has not been rehearsed end to end.
 
+The reconciler is packaged as one chart-owned module. Its single-code-hash evidence deliberately rejects the earlier two-file evidence format; upgrading an existing installation requires staged re-verification and may interrupt routes. See the Home Platform authorization guide before changing the installed contract.
+
 Gugum opts into shared infrastructure naming conventions and explicitly selects the client components allowed for each service. Its existing database and role names remain explicit; changing a derived persistent name requires a separately rehearsed migration. Component defaults, a shared container security context, and overridable image, ConfigMap, bucket and gateway path conventions reduce repetition. See the application chart README for the contract.
 The reusable `home-platform/helm/application` chart provisions selected resources and renders the
 workloads and routes as one release. An operator installs it: provisioning Jobs in the platform
