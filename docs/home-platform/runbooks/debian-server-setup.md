@@ -8,11 +8,15 @@ Obtain a trusted copy of the complete `scripts/` directory, including `setup-hom
 
 If Helm cannot access the chart, setup prompts for a GitHub username and a classic personal access token with `read:packages` and access to the private package; organization approval or SSO authorization may also be needed. Enter the token at the hidden terminal prompt, never in chat. Helm stores it base64-encoded, not encrypted, in root-only registry configuration for later use. GitHub package access is separate from the Tailscale API token and any image pull credentials required by cluster workloads.
 
+Setup also creates `platform/ghcr-pull` when absent, prompting for registry credentials without placing them in command arguments. It preserves an existing Secret and rejects one with the wrong type or missing key. Application namespace pull Secrets are managed separately by the application operator.
+
 ## Initialize authentik
 
 Setup enables Authentik and its bootstrap Job through Helm, without enabling the experimental gateway. Choose an unused short gateway name at the prompt or supply `HOME_PLATFORM_GATEWAY_NAME`; setup discovers the tailnet DNS suffix using the Tailscale operator and constructs the HTTPS origin. Enable MagicDNS and HTTPS in the tailnet. On a fresh installation the operator must register before the origin can be discovered, so setup deploys it first and initializes Authentik in a subsequent Helm upgrade. If discovery fails, resolve the reported operator or API issue and rerun setup; the initial platform release may already exist. The actual address is assigned when the gateway ingress is created; confirm it matches the configured origin. Initializing Authentik does not create that ingress or make the address accessible.
 
 On reruns, setup preserves an already initialized identity and its origin. Direct Helm users must set `identity.authentik.enabled=true`, `identity.authentik.bootstrap.automated=true`, and the exact `identity.authentik.baseUrl` on the Helm release; wait for the Jobs as well as workloads. See the chart's `AUTHORIZATION.md`. Do not enable the gateway until the documented security and integration checks have passed.
+
+After Authentik rolls out, setup prompts for an already provisioned, scoped non-superuser API token if `platform/platform-authentik-reconciler` is absent, and creates its `token` key without putting the token in command arguments. Establish the account permissions and cooperative outpost-writer rule described in the chart authorization guide first; the script checks Secret type and key presence, not token permissions. On a fresh installation, configure the account after Authentik starts and resume setup. Existing Secrets are not rotated or overwritten.
 
 Display the generated initial `akadmin` password only in a private terminal:
 
