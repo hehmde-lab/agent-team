@@ -4,7 +4,7 @@
 Gugum declares workloads, routes, and required infrastructure in `platform-values.yaml`.
 It also owns the gateway declaration in the same file. Use Home Platform's scoped transformation to derive platform chart values and the convention-based Authentik blueprint; passing the full application file can override unrelated platform values. See Gugum's `GATEWAY.md` for the transformation and required import, outpost and migration rehearsal before deployment.
 
-Gugum opts into shared infrastructure naming conventions and explicitly selects the client components allowed for each service. Its existing database and role names remain explicit; changing a derived persistent name requires a separately rehearsed migration. Component defaults and the shared container security context reduce repetition while preserving per-component overrides. See the application chart README for the contract.
+Gugum opts into shared infrastructure naming conventions and explicitly selects the client components allowed for each service. Its existing database and role names remain explicit; changing a derived persistent name requires a separately rehearsed migration. Component defaults, a shared container security context, and overridable image, ConfigMap, bucket and gateway path conventions reduce repetition. See the application chart README for the contract.
 The reusable `home-platform/helm/application` chart provisions selected resources and renders the
 workloads and routes as one release. An operator installs it: provisioning Jobs in the platform
 namespace use administrator Secrets, while Gugum workloads receive only restricted credentials.
