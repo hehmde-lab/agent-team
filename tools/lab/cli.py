@@ -1,4 +1,4 @@
-"""Shared entry point for local development and read-only CI."""
+"""Run shared development and pre-delivery checks locally."""
 
 import argparse
 from dataclasses import replace

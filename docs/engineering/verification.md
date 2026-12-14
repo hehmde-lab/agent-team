@@ -1,8 +1,8 @@
 # Verification
 
-Install the same revision of the runner used by CI with Python 3.11 or newer. From the trusted `agent-team` checkout run `python -m pip install ./tools` in a virtual environment. For infrastructure checks on Linux x86-64, `bash tools/install-infra.sh` installs the [pinned clients](../../tools/install-infra.sh) in `~/.local/bin`. Include that directory on `PATH`. Set `LAB_PLATFORM_ROOT` to the matching provider checkout if it is outside the default sibling path.
+Run `lab verify` locally when the work is ready for delivery, before pushing. Use focused checks during development. Keep verification out of Git hooks and GitHub Actions.
 
-In CI, pin the root `agent-team` setup action to a reviewed commit. For platform applications also pin the provider's root action to select its chart. Private action repositories must already allow the consuming repository to use them. Use read-only contents permission and a checkout without persisted credentials. Keep publication separate.
+From a trusted `agent-team` checkout, run `python -m pip install ./tools` in a Python 3.11+ virtual environment. For infrastructure checks on Linux x86-64, `bash tools/install-infra.sh` installs the [pinned clients](../../tools/install-infra.sh) in `~/.local/bin`. Include that directory on `PATH`. Set `LAB_PLATFORM_ROOT` to the matching provider checkout if it is outside the default sibling path.
 
 Install component dependencies using the target's instructions. Review scripts before running checks on untrusted code. Run these commands from the root of each target repository.
 

@@ -5,7 +5,7 @@ description: Verify a completed engineering change against its acceptance criter
 
 # Verify and report results
 
-Follow the [verification guide](../../../docs/engineering/verification.md) from the team checkout. In each affected repository inspect `lab verify --plan`, compare the plan with actual components and run `lab verify` for delivery. `lab verify --changed` is partial. If the runner, a required tool or a dependency is missing, report the blocked check and run independent checks that remain possible. Never substitute a pass for missing coverage.
+Follow the [verification guide](../../../docs/engineering/verification.md) from the team checkout. In each affected repository inspect `lab verify --plan` and compare the plan with actual components. Use focused checks while editing, then run `lab verify` locally before delivery. `lab verify --changed` is partial. If the runner, a required tool or a dependency is missing, report the blocked check and run independent checks that remain possible. Never substitute a pass for missing coverage.
 
 Check the requested behavior and important failure paths. A successful build cannot establish keyboard interaction, draft preservation or authorization. Check both sides of shared interfaces. For documentation verify links and commands against current sources. Keep credentials and personal data out of evidence.
 
