@@ -19,7 +19,7 @@ The signed media route reaches Silo without the UI's forward-auth check. Authori
 ## Before enabling the shared gateway
 
 1. Follow [private access setup](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/tailscale-access.md). Keep database, object administration and Kubernetes management endpoints off the public network.
-2. Install and check the protective admission policies before enabling the registration slot. Limit changes to trusted platform administrators. One application release can occupy the slot. Independently match the immutable bootstrap UID to the intended administrator.
+2. Install and check the protective admission policies before enabling the registration slot. Limit changes to trusted platform administrators. Each release must own a separate slot and use a distinct HTTPS origin in the same tailnet. Independently match the immutable bootstrap UID to the intended administrator.
 3. Register with application routes disabled. The automatic reconciler reads policy bindings and updates the shared outpost using a scoped service account. All writers must honor the same lock. Resolve a retained lock only after ruling out an active writer.
 4. Inspect the policy and outpost assignment, verify member and nonmember behavior, MFA and recovery access. Only then acknowledge the policy and activate routes. Verification records a point in time. A failed later check does not withdraw active routes.
 5. Repeat connection and identity tests on the actual network. If identity can be forged or the gateway bypassed, withdraw access while retaining protective policies.

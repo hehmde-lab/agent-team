@@ -37,7 +37,7 @@ See [security](security.md) for the checks required before accepting traffic.
 
 - **One platform release** manages shared services, local storage and common policy. A shared service restart affects every application using it.
 - **One release per application** uses a reusable Helm chart and an application-owned values file. It can include workloads, access policies, provisioning and gateway registration.
-- **One protected registration slot** currently supports a single application on the shared Authentik gateway. A separate Kubernetes namespace does not create another slot. An operator must resolve this constraint before adding a second gateway application.
+- **Protected application registrations** use separate HTTPS hosts, blueprints and verification records. The shared Authentik worker mounts a configurable number of slots without an application list. All outpost writers share one lock.
 
 Separate databases, roles and buckets limit accidental access. Installation remains a privileged operation. The design assumes trusted operators and a single host failure domain. Rescheduling a container cannot recover a failed disk.
 

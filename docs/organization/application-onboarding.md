@@ -12,7 +12,7 @@ Adapt the [starter instructions](../../templates/AGENTS.md) for local rules, sou
 This example uses the repository, release and namespace `example-app`. Substitute the target release, namespace and values throughout. Pass environment-specific non-secret overrides on each Helm invocation and keep one checked-in declaration.
 Its web UI and API listen on port 8080. Only the API needs PostgreSQL and
 Silo. Reserve a unique database, role, bucket and policy. Check available
-storage. If using the shared gateway, confirm its single registration slot is free.
+storage. If using the shared gateway, confirm registration capacity and select an unused HTTPS origin on the portal tailnet. See [managed application setup](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#deploy-a-protected-application) for the two-stage command.
 
 Start with the values below. Adapt the environment names, health checks,
 resource requests and origin. The example leaves registration and routes
@@ -113,8 +113,7 @@ These are first-install steps. For a running release, follow [routine updates](#
    upgrade. Confirm the updated worker mounts the protected slot.
 2. Create the application namespace. Supply its own `ghcr-pull` and any
    application-specific Secrets through secure channels. Verify `platform/ghcr-pull`
-   separately. Restrict direct workload access before startup. The chart's
-   gateway NetworkPolicies only appear when routes are enabled.
+   separately. Restrict direct workload access before startup. Verify the closed-stage ingress policy and check for additive allow rules.
 3. Set `gateway.registration.enabled` to true in the same file and keep
    `gateway.routes.enabled` false. Use `gateway.automaticReconciliation`
    only if the [platform reconciler](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md)
@@ -139,7 +138,7 @@ status, events and Secret key names. Preserve existing credentials and data.
 2. Install the [shared portal](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/tailscale-access.md#publish-the-shared-origin) with publication disabled and verify the configured HTTPS origin. For a fresh gateway, complete these manual checks before enabling the platform reconciler. A generated Secret alone does not enable it.
 3. Choose the appropriate verification path.
    - **Automatic.** With the platform reconciler enabled, install or upgrade with `gateway.automaticReconciliation=true`, registration enabled and routes closed. Inspect the hook, policy, outpost and protected evidence. If the initial install already completed this closed automatic release, use its evidence.
-   - **Manual.** Set `gateway.acknowledgedBlueprintSha256` to the SHA-256 of the exact verified `application.yaml` bytes in `platform/platform-application-registration`.
+   - **Manual.** Set `gateway.acknowledgedBlueprintSha256` to the SHA-256 of the exact verified `application.yaml` bytes in the release-owned `platform-application-registration` ConfigMap or its numbered equivalent in `platform`.
 4. After operator approval, set `gateway.policyConfigured` and `gateway.routes.enabled` to true. Keep the chart version, origin, registration, image digests and other inputs unchanged. Automatic activation requires evidence from the immediately preceding revision.
 
 ```bash
