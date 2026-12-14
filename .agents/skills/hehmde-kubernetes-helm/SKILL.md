@@ -5,15 +5,13 @@ description: Change or diagnose Kubernetes and Helm configuration for applicatio
 
 # Kubernetes and Helm for Hehmde Lab
 
-Read the instructions identified by agent-team/AGENTS.md, agent-team/docs/platform-contract.md, the application README and the applicable runbook. Inspect actual charts and values. Flag any disagreement with the documentation. Home Platform owns K3s, shared services and reusable charts. Each application owns its deployment values and behavior.
-
-For a concise application values starting point, see [application-values.yaml](references/application-values.yaml); adapt it to the current chart and service requirements.
+Use [task context](../hehmde-task-context/SKILL.md) to identify the target, applicable contract and provider runbooks. Inspect actual charts and values. Flag any disagreement with the documentation. For the shared platform, use the [application chart](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md) and [example values](https://github.com/hehmde-lab/home-platform/blob/main/docs/examples/application-values.yaml) with the [organization contract](../../../docs/organization/platform-contract.md).
 
 Keep service values concise: prefer suitable chart or Kubernetes defaults over redundant settings, retaining explicit values when needed for behavior, compatibility, or clarity. Compare rendered manifests, including environment overrides, when removing settings.
 
-For each application, keep the application deployment configuration together in `platform-values.yaml`; prefer explicit scalar deployment inputs for environment-specific details over introducing another checked-in values file. Verify both the active deployment and alternate routing modes when changing defaults.
+For applications on the shared platform, keep the application deployment configuration together in `platform-values.yaml`; prefer explicit scalar deployment inputs for environment-specific details over introducing another checked-in values file. Verify both the active deployment and alternate routing modes when changing defaults.
 
-For chart changes check namespaces, Secret and ConfigMap references, service endpoints, resource requests, probes, network policies, image architecture compatibility and persistent volume ownership as applicable. Retain stateful volumes, avoid platform administrator credentials in workloads, and keep actual secrets out of Helm values and output. Keep Silo private; never modify its underlying data files.
+For chart changes check namespaces, Secret and ConfigMap references, service endpoints, resource requests, probes, network policies, image architecture compatibility and persistent volume ownership as applicable. Retain stateful volumes, avoid platform administrator credentials in workloads, and keep actual secrets out of Helm values and output. Keep private storage isolated and use its supported APIs.
 
 Preserve the declared UI, API and media routes. For signed media, remove only the configured external prefix and preserve host, query, method and body. Coordinate and document changes to either side of the contract.
 

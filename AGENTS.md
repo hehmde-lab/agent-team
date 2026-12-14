@@ -1,10 +1,14 @@
 # Hehmde Lab agent team
 
-This repository owns [shared agents](.codex/agents/), [skills](.agents/skills/) and [system documentation](README.md).
-Read [architecture](docs/architecture.md) and the [platform contract](docs/platform-contract.md) for cross-repository changes.
-For platform work read [platform instructions](docs/home-platform/instructions.md). For an application, locate its checkout through the [catalog](docs/applications.md) and read its own AGENTS.md, README and task-relevant documents. Secondary checkouts may be outside the automatic instruction chain.
+This repository owns [agents](.codex/agents/), [skills](.agents/skills/), [engineering methods](docs/engineering/workflow.md) and [organization standards](README.md#organization-standards).
 
-Keep application details in the application repository. Use neutral examples in shared guides and update the catalog when adding a project. Describe capabilities as implemented or planned. Keep hardware-specific details out of the architecture.
+## Find the applicable rules
+
+Start in the target repository identified by the task. Read its applicable instructions and the sections relevant to the requested behavior. Check secondary repositories explicitly when crossing a boundary. Use [task context](.agents/skills/hehmde-task-context/SKILL.md) even if the client does not discover the skill.
+
+A root `platform-values.yaml` declares an application's participation in the shared platform. When a task touches platform deployment, provisioning, storage, identity, networking or another shared interface, read the relevant [contract](docs/organization/platform-contract.md) sections and check the affected values against the provider. Include new applications and changes that remove a declaration. For onboarding use the [shared procedure](docs/organization/application-onboarding.md). For implementation and operations follow [Home Platform instructions](https://github.com/hehmde-lab/home-platform/blob/main/AGENTS.md). Standalone tasks need only the applicable engineering and local rules.
+
+Keep examples neutral. A standard application requires no shared repository edits. Follow [documentation ownership](docs/engineering/documentation.md) and distinguish implemented capabilities from planned work.
 
 ## Organization-wide task routing
 

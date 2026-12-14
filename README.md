@@ -1,23 +1,23 @@
-# Hehmde Lab
+# Hehmde Lab engineering
 
-The lab runs private applications on a shared Debian server. This repository holds the system design, operating guides and agent instructions. Each application keeps its own setup, features and release procedure in its repository.
+Start in the repository that owns the task. Its `AGENTS.md` and implementation supply local context. Use [team instructions](AGENTS.md) for routing. The [agent profiles](.codex/agents/) and [skills](.agents/skills/) are shared across projects.
 
-## Start here
+## Engineering
 
-| I want to… | Start with | Then read |
-| --- | --- | --- |
-| Understand the system | [Architecture](docs/architecture.md) | [Platform and application contract](docs/platform-contract.md) |
-| Work on an existing service | [Application catalog](docs/applications.md) | The application's README and AGENTS.md |
-| Prepare a server | [Debian bootstrap](docs/home-platform/runbooks/debian-bootstrap.md) | [Private access](docs/home-platform/runbooks/tailscale-access.md) |
-| Add a new service | [Application onboarding](docs/home-platform/runbooks/application-onboarding.md) | [Application chart](docs/home-platform/application-chart.md) |
-| Maintain shared infrastructure | [Platform architecture](docs/home-platform/architecture.md) | [Platform chart](docs/home-platform/platform-chart.md) and [images](docs/home-platform/images.md) |
-| Release a change | [Build and deployment](docs/ci-cd.md) | [Security checks](docs/security.md) |
-| Protect or recover data | [Backup and restore](docs/home-platform/runbooks/backup-restore.md) | Recovery checks in the owning application's README |
+- [Workflow](docs/engineering/workflow.md) covers discovery, delegation and handoffs.
+- [Documentation ownership](docs/engineering/documentation.md) explains where to keep changes.
+- [Verification](docs/engineering/verification.md) covers checks and reporting.
 
-**Implemented** means that the repository contains the capability. An operator may still need to configure or enable it. **Planned** describes work that remains to be built. Check the target cluster before relying on a specific deployment or a backup.
+## Organization standards
 
-## Keeping these guides current
+| Task | Start here |
+| --- | --- |
+| Understand system boundaries | [Architecture](docs/organization/architecture.md) |
+| Change shared infrastructure, identity, storage, routing or deployment | [Platform and application contract](docs/organization/platform-contract.md) |
+| Add an application | [Onboarding](docs/organization/application-onboarding.md) and [starter AGENTS.md](templates/AGENTS.md) |
+| Review access, data protection or deployment risk | [Security](docs/organization/security.md) |
+| Build or release | [CI/CD](docs/organization/ci-cd.md) |
 
-Update the shared contract when a change affects both repositories. Keep application names and links in the catalog, and use neutral examples throughout the shared guides. The [Home Platform repository](https://github.com/hehmde-lab/home-platform) holds the charts, scripts and workflows.
+Each participating application declares its requirements in a single root `platform-values.yaml`. Adding a conforming application requires no edit here. For charts, images, server setup and recovery use [Home Platform](https://github.com/hehmde-lab/home-platform/blob/main/README.md).
 
-For agent-assisted work, start with [team instructions](AGENTS.md) and [platform instructions](docs/home-platform/instructions.md) or the target application's own instructions.
+**Implemented** describes repository capabilities. Verify actual activation, effective access and backups in the target environment. **Planned** describes outstanding work.
