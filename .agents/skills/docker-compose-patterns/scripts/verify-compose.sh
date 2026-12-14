@@ -1,23 +1,34 @@
 #!/usr/bin/env bash
-# Verify Compose configuration. Run from the project root.
-# Usage: bash "<skill-dir>/scripts/verify-compose.sh" [--help]
-# <skill-dir> is the directory that contains this skill's SKILL.md.
+# Hehmde adaptation of docker/skills. Preserve the deployment's Compose inputs.
 set -euo pipefail
 
 usage() {
-    echo "Usage: bash \"<skill-dir>/scripts/verify-compose.sh\" [--help]"
-    echo "Run from the project root; <skill-dir> is the directory that contains this skill's SKILL.md."
-    echo "Validates compose.yaml with docker compose config --quiet (no rendered configuration)."
+  echo 'Usage: verify-compose.sh [-f FILE]... [--env-file FILE] [--profile NAME] [--project-directory DIR] [-p NAME]'
+  echo 'Run from the project working directory. Validates configuration without starting services.'
 }
 
-if [[ "${1:-}" == "--help" && $# == 1 ]]; then
-    usage
-    exit 0
+if [[ $# == 1 && $1 == --help ]]; then
+  usage
+  exit 0
 fi
 
-if (( $# != 0 )); then
+# Restrict arguments to input selectors. Never forward a subcommand.
+selectors=()
+while (($#)); do
+  case "$1" in
+  -f | --file | --env-file | --profile | --project-directory | -p | --project-name)
+    if [[ -z ${2:-} || $2 == -* ]]; then
+      usage >&2
+      exit 2
+    fi
+    selectors+=("$1" "$2")
+    shift 2
+    ;;
+  *)
     usage >&2
     exit 2
-fi
+    ;;
+  esac
+done
 
-docker compose config --quiet
+docker compose "${selectors[@]}" config --quiet

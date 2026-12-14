@@ -1,12 +1,14 @@
 ---
 name: hehmde-result-verification
-description: Verify and report a completed Hehmde Lab engineering task against its acceptance criteria and affected repository contracts.
+description: Verify a completed engineering change against its acceptance criteria, assess evidence before delivery or check what a push would trigger. Skip unrelated design planning.
 ---
 
 # Verify and report results
 
-Compare the actual changes and observed behavior against the task's acceptance criteria and repository instructions. Select checks that exercise the changed behavior and its important failure paths; use the project's documented commands where applicable. For cross-repository changes check both sides of the affected contract.
+Follow the [verification guide](../../../docs/engineering/verification.md) from the team checkout. In each affected repository inspect `lab verify --plan`, compare the plan with actual components and run `lab verify` for delivery. `lab verify --changed` is partial. If the runner, a required tool or a dependency is missing, report the blocked check and run independent checks that remain possible. Never substitute a pass for missing coverage.
 
-Run appropriate available checks, investigate failures, and report exactly what passed, failed, or could not be run. Verify documentation changes against the implementation or cited source; do not describe a planned capability as implemented. Avoid exposing credentials or private data in logs and reports.
+Check the requested behavior and important failure paths. A successful build cannot establish keyboard interaction, draft preservation or authorization. Check both sides of shared interfaces. For documentation verify links and commands against current sources. Keep credentials and personal data out of evidence.
 
-Summarize the outcome, relevant files, evidence, remaining limitations and any follow-up. Do not claim independent review or live deployment without evidence.
+Before publishing, compare the full change with the intended remote revision. Inspect branch and path filters, job conditions, reusable workflows and permissions. Even a chart README under a broad Helm path can trigger package publication. Report triggered effects separately and follow the applicable delivery authority.
+
+Report per repository and component the revision, paths, working directory, exact commands, outcomes, skipped or blocked checks and remaining risk. Distinguish local checks, independent review, publication and live deployment.

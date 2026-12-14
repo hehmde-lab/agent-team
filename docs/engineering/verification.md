@@ -1,8 +1,29 @@
 # Verification
 
-Use the target repository's checks. Report the revision, what changed, commands run, results, skipped checks and remaining risks. Never publish credentials or sensitive output.
+Install the same revision of the runner used by CI with Python 3.11 or newer. From the trusted `agent-team` checkout run `python -m pip install ./tools` in a virtual environment. For infrastructure checks on Linux x86-64, `bash tools/install-infra.sh` installs the [pinned clients](../../tools/install-infra.sh) in `~/.local/bin`. Include that directory on `PATH`. Set `LAB_PLATFORM_ROOT` to the matching provider checkout if it is outside the default sibling path.
 
-- For behavior changes, exercise the requested outcome and important failure paths. For access changes, test authorized and denied requests.
-- For a shared interface, verify the requested inputs against the provider version, effective defaults and actual consumers. Distinguish a local render from a live rollout.
-- For documentation changes, resolve links, check commands against the current files and preserve recovery instructions. Validate affected roles and skill references. Confirm a new project can join without adding its name to shared files.
-- For publication, review the combined diff, existing edits, remote revision and triggered workflows. Follow the applicable delivery policy and authorization. Publishing source and deploying a release are separate actions.
+In CI, pin the root `agent-team` setup action to a reviewed commit. For platform applications also pin the provider's root action to select its chart. Private action repositories must already allow the consuming repository to use them. Use read-only contents permission and a checkout without persisted credentials. Keep publication separate.
+
+Install component dependencies using the target's instructions. Review scripts before running checks on untrusted code. Run these commands from the root of each target repository.
+
+| Command | Purpose |
+| --- | --- |
+| `lab verify --plan` | Compare detected components, profiles and checks with the build files and declared services. Inspect prerequisites before running checks. |
+| `lab verify --changed --base REF` | Get partial feedback during development. Choose an available base from before the change. An already advanced remote branch can hide changes. Use full verification for ambiguous scope. |
+| `lab verify` | Run the applicable delivery checks without reformatting source. Add `--json` for structured results. |
+| `lab lint`, `lab test`, `lab build` | Run an individual stage while developing. |
+| `lab format` | Explicitly apply formatting. Inspect the diff and rerun verification. |
+
+For Compose, compare the selected files with the documented launch command. Set `COMPOSE_FILE` for a custom root file set. Validating the base with example inputs does not cover an absent local override or prove the services start.
+
+Use the [quality rules](code-quality.md) and target's own checks to cover behavior the runner cannot infer. Missing required tooling, tests or components block a complete pass. A failed check needs investigation. Distinguish inapplicable checks from omissions. Resolve blocking findings before publication.
+
+- **Behavior** — Test the requested outcome and important failure paths. Include access denials where relevant. Verify both sides of a shared interface against actual consumers and the provider version. A local render cannot establish live enforcement.
+- **Documentation** — Check links and commands against current sources, preserve recovery instructions and validate affected roles and skills. Confirm a new application can join without editing shared definitions.
+- **Delivery** — Review the combined diff, existing edits and remote revision. Inspect changed paths against workflow triggers and job conditions, including package writes. Follow [routing and independent review requirements](../../AGENTS.md). Verification does not grant permission to publish, deploy or run live checks.
+
+Report the revision, changes, working directory, exact commands, results by component, skipped or blocked checks and residual risks. Keep credentials and sensitive output private.
+
+## Replaying skill prompts
+
+Give a fresh session the [instructions](../../evals/skills/instructions.txt), [prompts](../../evals/skills/prompts.json) and the selected revision's guidance only. Save the returned JSON outside the repository. Run `python evals/skills/score.py /path/to/answers.json` and inspect the plans for incorrect advice. Repeat with the same prompts on the previous revision. This measures planning and skill selection. Test command behavior separately.

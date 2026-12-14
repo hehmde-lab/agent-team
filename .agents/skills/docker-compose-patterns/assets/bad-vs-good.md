@@ -85,7 +85,7 @@ services:
       - .env
 ```
 
-With `.env` containing `POSTGRES_PASSWORD=supersecretpassword123` and `.env` listed in `.gitignore`.
+Generate a unique password, set `POSTGRES_PASSWORD` in the local `.env` and list `.env` in `.gitignore`.
 
 ---
 

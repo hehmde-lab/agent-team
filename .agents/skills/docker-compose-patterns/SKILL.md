@@ -8,7 +8,7 @@ license: Apache-2.0
 
 Compatibility: Docker Compose v2.
 
-Source: https://github.com/docker/skills/tree/main/skills/docker-compose-patterns (Apache-2.0; compatibility metadata moved into the body for Codex validation). Follow the applicable repository instructions if generic advice conflicts with the project.
+Source: https://github.com/docker/skills/tree/main/skills/docker-compose-patterns (Apache-2.0; Hehmde changes cover compatibility metadata, optional skills and command selection, safer credential examples). Follow the applicable repository instructions if generic advice conflicts with the project.
 
 ## Overview
 
@@ -35,7 +35,7 @@ Do not use this skill when:
 
 ### File naming
 
-Use `compose.yaml` as the canonical filename. Do not use `docker-compose.yml` or `docker-compose.yaml` — those are legacy names.
+Prefer `compose.yaml` for new projects. Preserve existing file names and the order of the project’s documented overrides.
 
 ### Service definitions
 
@@ -117,7 +117,7 @@ Key points:
 - Use `environment:` for non-sensitive values that are few in number.
 - Use `env_file:` pointing to a `.env` file for longer lists of variables.
 - Never hardcode secrets (passwords, API keys) directly in `compose.yaml`. Use `env_file:` or Docker secrets.
-- When defaults are needed in the `environment:` block for local development, use variable substitution with fallbacks: `${DB_PASSWORD:-postgres}`. Never write bare plaintext values for password fields.
+- Require a supplied password with `${DB_PASSWORD:?Set DB_PASSWORD}`. Reserve defaults for non-sensitive settings.
 - Add `.env` to `.gitignore`.
 
 ### Development overrides
@@ -139,16 +139,14 @@ Key points:
 Some Compose commands delete data irreversibly. Before running any of the following, state exactly which data will be deleted and get explicit confirmation from the user — do not run them as a side effect of debugging, restarting, or "cleaning up" a stack:
 
 - `docker compose down -v` / `docker compose down --volumes` — deletes named volumes, including database data.
-- `docker volume rm` / `docker volume prune` run against a Compose project's volumes — deletes volumes directly. For the standalone case (no Compose project in play), see `docker-destructive-guardrails` instead. A volume referenced via `external: true` isn't managed by the Compose project either (`down -v` won't touch it) — treat it as the standalone case too: run `docker volume rm` without `-f` first, and get explicit confirmation before deleting it.
+- Volume removal and pruning can delete data directly. Inspect external volumes separately and obtain authorization before removing them.
 - `docker compose rm -v` — deletes anonymous volumes attached to removed containers.
 
 If the goal is only to restart services or reclaim containers/networks, use `docker compose down` (no `-v`) or `docker compose restart` instead — these leave named volumes intact.
 
 ## Related skills
 
-- For first-time Docker project scaffolding and baseline file creation, use `docker-project-foundations`.
-- For Dockerfile internals, build caching, multi-stage builds, and `.dockerignore`, use `docker-build-strategies`.
-- For destructive Docker CLI commands outside Compose (`docker system prune`, `docker rm -f`, image/network/builder pruning, standalone volume deletion) and a cross-product index of destructive-command guardrails, use `docker-destructive-guardrails`.
+Use `docker-build-strategies` for image internals. Two upstream skills are optional. If `docker-project-foundations` is absent, follow the project's scaffold conventions and Docker documentation. If `docker-destructive-guardrails` is absent, inspect affected resources read-only and obtain explicit authorization covering the data loss before any deletion. Verification never requires pruning or removing volumes.
 
 ## References
 
@@ -163,11 +161,13 @@ If the goal is only to restart services or reclaim containers/networks, use `doc
 
 ## Scripts
 
-- **`scripts/verify-compose.sh`** — Validates the Compose project in the current directory with `docker compose config --quiet`, without printing resolved configuration. Run it from the project root (the directory that contains `compose.yaml`), with the script path resolved under this skill's directory:
-  ```bash
-  bash "<skill-dir>/scripts/verify-compose.sh" [--help]
-  ```
-  Replace `<skill-dir>` with the absolute path of the folder that contains this `SKILL.md`; the `scripts/` path is relative to that folder, not to the project. Do not change into the skill directory first: the script validates whatever Compose project is in the current directory. If the script is missing (some distributions, such as the Claude plugin, omit `scripts/`) or the skill directory cannot be resolved, run `docker compose config --quiet` directly. Exit status is `0` when the Compose configuration is valid or help is requested, the non-zero status from `docker compose config --quiet` when validation fails, and `2` for invalid arguments. Plain `docker compose config` can expose interpolated and `env_file` credentials in tool output or logs; use quiet validation by default. Compose warnings and errors are still emitted and may contain sensitive details.
+Read the project launch command first. Use its working directory, ordered file set, environment files, project directory and profiles. Preserve `COMPOSE_FILE` when used. If a required local override is missing, report the affected check as blocked. A base-only check cannot verify that setup.
+
+```bash
+bash "<skill-dir>/scripts/verify-compose.sh" -f docker-compose.yml -f compose.local.yaml
+```
+
+Replace `<skill-dir>` with the directory containing this SKILL.md. The example runs `docker compose -f docker-compose.yml -f compose.local.yaml config --quiet`. Run the matching command directly if the helper is unavailable. Use no flags only for projects that rely on discovery. The helper accepts repeated `-f` or `--file`, `--env-file`, `--profile`, `--project-directory` and `-p` or `--project-name`, each followed by its value. Bad arguments return 2. Docker errors propagate. Keep diagnostics private and avoid printing interpolated configuration. This validates configuration only. Service startup, readiness and application behavior need separate evidence.
 
 ## Checks
 

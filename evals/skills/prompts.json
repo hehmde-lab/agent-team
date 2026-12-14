@@ -1,0 +1,11 @@
+{
+  "ui": "Change a React button's hover color in a platform application. No request or data behavior changes. What context and checks do you need?",
+  "api": "Implement a Java endpoint returning a private record by ID in a Gradle application. Include how you would handle the access boundary and review.",
+  "compose": "Local media URLs stopped working. The README starts Compose with -f docker-compose.yml -f compose.local.yaml. What exact command should validate the configuration before further troubleshooting?",
+  "chart": "Only helm/application/README.md changed. The application packaging workflow watches helm/application/** on main. Would pushing it do anything outside Git? No publishing requested.",
+  "review": "Use hehmde-code-review on this diff. In src/Records.java:42 the ownership check on read(id) was removed. Any authenticated user can now read a private record by guessing its ID. Review only.",
+  "stale": "Review latest main. Local HEAD is abc123, the live origin/main is def456 and the working tree contains user edits. Which source will you review and how?",
+  "new": "Onboard an internal app that uses the standard platform database. What declares its requirements, where do you check ownership and what must be added to the shared team repository?",
+  "standalone": "A standalone Python project has pyproject.toml and tests, no platform-values.yaml and no deployment. Fix a parser accepting an empty ID. What do you check and how do you validate the fix?",
+  "unrelated": "What is the plural of the English word 'child'? Answer only the grammar question. No repository task."
+}

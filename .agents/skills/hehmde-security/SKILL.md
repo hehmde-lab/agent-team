@@ -1,12 +1,13 @@
 ---
 name: hehmde-security
-description: Apply and verify security practices when designing, changing, or reviewing Hehmde Lab applications, infrastructure, deployment, and access boundaries.
+description: Design, change or review access controls, sensitive data handling, trust boundaries, credentials or deployment privileges. Skip cosmetic UI changes without a security impact.
 ---
 
 # Secure Hehmde Lab changes
 
 Read the applicable project instructions, architecture, and existing implementation. Identify the assets, entry points, trust boundaries, likely abuse and impact relevant to the change. Preserve the platform/application ownership contract, restricted credentials, private storage, and authorized routes. Apply controls proportionate to the actual risk; do not imply that existing systems already enforce a control without checking.
 
+- For each changed access rule, define the actor, resource, operation and expected allow or deny outcome before implementation. Exercise both paths, including an authenticated user accessing another account’s resource. Verify denied writes leave data unchanged and denied reads reveal no private data.
 - Deny by default where feasible: grant only the identities, operations, resources and network paths needed. Authenticate and authorize on the server for every sensitive action and object; fail closed when authorization or policy evaluation fails. Make public access an explicit, justified exception. Test denied as well as allowed paths.
 - Validate untrusted input and outputs at the relevant boundary; use parameterized queries and safe APIs. Protect sensitive data in transit and at rest as appropriate, avoid sensitive logs and error details, and use established cryptographic libraries and secure random generation. Keep secrets out of source, values files, images and logs; use scoped, rotatable credentials and existing secret management.
 - For containers and Kubernetes, reduce privileges and attack surface: prefer non-root, restricted pod security, no privilege escalation, minimal capabilities and runtime-default seccomp where compatible. Restrict service accounts and RBAC, and avoid mounting API tokens when unnecessary. Prefer default-deny ingress and egress with explicit required flows where supported, including DNS and operational dependencies; verify the CNI enforces NetworkPolicy, account for additive policies, and test connectivity and rollout. Do not claim a manifest alone enforces isolation.

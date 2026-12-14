@@ -1,6 +1,6 @@
 ---
 name: hehmde-skill-improvement
-description: Improve Hehmde Lab agent skills in response to user feedback or verified findings from completed work.
+description: Revise skills after a repeatable workflow failure, reusable user guidance or a verified improvement. Skip isolated workarounds and application-only rules.
 ---
 
 # Improve team skills
@@ -11,4 +11,6 @@ Make the smallest useful update to the relevant project-owned skill during the s
 
 The shared team skills are maintained in the agent-team repository under `.agents/skills/`. For externally sourced skills, preserve the license, attribution, supporting files and upstream provenance. Prefer a project-owned skill for project-specific context; change a vendored skill only when the correction belongs there and record the modification alongside its source attribution.
 
-Validate changed skills with the available skill-creator validator and check affected references or scripts. Report which skill changed, why, and the evidence or user recommendation behind it. If a finding is unverified or a change cannot be made in the current environment, explain the limitation and provide a concrete follow-up instead of claiming it was saved.
+Reproduce a reported failure before changing guidance. Add a representative prompt that should trigger the skill and a nearby control that should stay unaffected. For example, test a Compose override alongside a Dockerfile-only edit. Compare the selected skill, commands and actual outcome before and after the change.
+
+In the team checkout run `python -m unittest discover -s tests` to check descriptors, local links and helpers. Run the skill-creator validator when available. A valid descriptor alone gives no evidence of behavior. Report which skill changed, why, and the evidence or user recommendation behind it. If a finding is unverified or a change cannot be made in the current environment, explain the limitation and provide a concrete follow-up instead of claiming it was saved.

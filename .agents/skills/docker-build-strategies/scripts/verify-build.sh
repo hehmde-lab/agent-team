@@ -1,34 +1,46 @@
 #!/usr/bin/env bash
-# Verify Dockerfile build. Run from the project root.
-# Usage: bash "<skill-dir>/scripts/verify-build.sh" [--help] [IMAGE_NAME]
-# <skill-dir> is the directory that contains this skill's SKILL.md.
+# Hehmde adaptation of docker/skills. Allow the Dockerfile and context to differ.
 set -euo pipefail
 
 usage() {
-    echo "Usage: bash \"<skill-dir>/scripts/verify-build.sh\" [--help] [IMAGE_NAME]"
-    echo "Run from the project root; <skill-dir> is the directory that contains this skill's SKILL.md."
-    echo "Builds the Dockerfile, then reports image size and configured user."
+  echo 'Usage: verify-build.sh [--context DIR] [-f DOCKERFILE] [IMAGE_NAME]'
+  echo 'Builds a local image and reports image size and configured user.'
 }
 
-if [[ "${1:-}" == "--help" && $# == 1 ]]; then
-    usage
-    exit 0
+if [[ $# == 1 && $1 == --help ]]; then
+  usage
+  exit 0
 fi
 
-if (( $# > 1 )); then
+context=.
+options=()
+while (($#)); do
+  case "$1" in
+  --context | -f | --file)
+    if [[ -z ${2:-} || $2 == -* ]]; then
+      usage >&2
+      exit 2
+    fi
+    if [[ $1 == --context ]]; then
+      context=$2
+    else
+      options+=("-f" "$2")
+    fi
+    shift 2
+    ;;
+  -*)
     usage >&2
     exit 2
+    ;;
+  *) break ;;
+  esac
+done
+if (($# > 1)); then
+  usage >&2
+  exit 2
 fi
 
-IMAGE="${1:-verify-build-test}"
-
-echo "Building image..."
-docker build -t "$IMAGE" .
-
-echo ""
-echo "Image size:"
-docker images "$IMAGE" --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
-
-echo ""
-echo "User:"
-docker inspect "$IMAGE" --format '{{.Config.User}}'
+image=${1:-verify-build-test}
+docker build "${options[@]}" -t "$image" "$context"
+docker images "$image" --format 'table {{.Repository}}\t{{.Tag}}\t{{.Size}}'
+docker inspect "$image" --format '{{.Config.User}}'

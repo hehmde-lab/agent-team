@@ -15,6 +15,4 @@ do_not_use_when:
   - The main task is wiring multiple services together in Compose.
   - The project has no Docker setup yet and needs a first-pass scaffold more than deep optimization.
 delegates_to:
-  - docker-project-foundations
   - docker-compose-patterns
-  - docker-destructive-guardrails

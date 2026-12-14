@@ -5,7 +5,7 @@ description: Change or diagnose Kubernetes and Helm configuration for applicatio
 
 # Kubernetes and Helm for Hehmde Lab
 
-Use [task context](../hehmde-task-context/SKILL.md) to identify the target, applicable contract and provider runbooks. Inspect actual charts and values. Flag any disagreement with the documentation. For the shared platform, use the [application chart](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md) and [example values](https://github.com/hehmde-lab/home-platform/blob/main/docs/examples/application-values.yaml) with the [organization contract](../../../docs/organization/platform-contract.md).
+Use [task context](../hehmde-task-context/SKILL.md) in the team checkout to identify the target, applicable contract and provider runbooks. Inspect actual charts and values. Flag any disagreement with the documentation. For the shared platform, use the [application chart](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md) and [example values](https://github.com/hehmde-lab/home-platform/blob/main/docs/examples/application-values.yaml) with the [organization contract](../../../docs/organization/platform-contract.md).
 
 Keep service values concise: prefer suitable chart or Kubernetes defaults over redundant settings, retaining explicit values when needed for behavior, compatibility, or clarity. Compare rendered manifests, including environment overrides, when removing settings.
 

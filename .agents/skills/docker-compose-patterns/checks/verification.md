@@ -4,20 +4,11 @@ Run these checks against every generated `compose.yaml` before considering it co
 
 ## 1. Syntax and schema validation
 
-When the skill includes `scripts/`, run the bundled script from the project root (the directory that contains `compose.yaml`), with the script path resolved under the skill directory:
+Use the same working directory, file order, environment and profiles as the project's launch command. Substitute the actual file names in this example. Use either the helper or its equivalent.
 
 ```bash
-bash "<skill-dir>/scripts/verify-compose.sh" [--help]
-```
-
-Replace `<skill-dir>` with the absolute path of this skill's directory, the folder that contains `SKILL.md` and this `checks/` folder. Do not change into the skill directory to run it; the script validates the Compose project in the current directory.
-
-Exit status is `0` when the Compose configuration is valid or help is requested, the non-zero status from `docker compose config --quiet` when validation fails, and `2` for invalid arguments.
-
-To run the underlying validation directly:
-
-```bash
-docker compose config --quiet
+bash "<skill-dir>/scripts/verify-compose.sh" -f docker-compose.yml -f compose.local.yaml
+docker compose -f docker-compose.yml -f compose.local.yaml config --quiet
 ```
 
 This parses and validates the Compose file without printing the resolved configuration. It still resolves variables and reads service `env_file` files. If it exits non-zero, fix the reported errors before proceeding.
@@ -68,7 +59,7 @@ For every service with `depends_on`:
 
 ## 8. Runtime verification
 
-After `docker compose up -d`:
+Only for an authorized runtime test, preserve the same file selectors and profiles on every command. The commands below assume default file discovery. Inspect logs privately and redact any credentials.
 
 ```bash
 # Check all services are running and healthy
@@ -86,5 +77,4 @@ docker compose exec web ping -c 1 db
 
 ## 9. File naming
 
-- The file is named `compose.yaml`, not `docker-compose.yml` or `docker-compose.yaml`.
-- Development overrides are in `compose.override.yaml`.
+- Verify the documented file names and overrides. Prefer `compose.yaml` and `compose.override.yaml` for new projects.

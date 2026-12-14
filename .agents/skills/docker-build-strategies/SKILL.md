@@ -8,7 +8,7 @@ license: Apache-2.0
 
 Compatibility: Docker 23.0+ (BuildKit default). On Docker 20.10–22.x, set DOCKER_BUILDKIT=1 before building.
 
-Source: https://github.com/docker/skills/tree/main/skills/docker-build-strategies (Apache-2.0; compatibility metadata moved into the body for Codex validation; base-image pinning guidance adapted to the Hehmde Lab version-tag rule). Follow the applicable repository instructions if generic advice conflicts with the project.
+Source: https://github.com/docker/skills/tree/main/skills/docker-build-strategies (Apache-2.0; Hehmde changes cover compatibility metadata, optional skills and command selection; base-image pinning guidance adapted to the Hehmde Lab version-tag rule). Follow the applicable repository instructions if generic advice conflicts with the project.
 
 ## Overview
 
@@ -140,9 +140,7 @@ Always configure the final image to run as a non-root user.
 
 ## Related skills
 
-- For first-time Docker project scaffolding and deciding which files to create, use `docker-project-foundations`.
-- For service dependencies, health checks, overrides, networks, and volume patterns, use `docker-compose-patterns`.
-- For destructive Docker CLI commands (`docker system prune`, `docker rm -f`, image/network/builder pruning) and a cross-product index of destructive-command guardrails, use `docker-destructive-guardrails`.
+Use `docker-compose-patterns` for service wiring. Two upstream skills are optional. If `docker-project-foundations` is absent, follow the project's scaffold conventions and Docker documentation. If `docker-destructive-guardrails` is absent, inspect affected resources read-only and obtain explicit authorization covering the data loss before any deletion. Verification never requires pruning or removing volumes.
 
 ## References
 
@@ -158,11 +156,13 @@ Always configure the final image to run as a non-root user.
 
 ## Scripts
 
-- **`scripts/verify-build.sh`** — Builds the Dockerfile in the current directory, then reports image size and configured user. Run it from the project root (the directory that contains the `Dockerfile`), with the script path resolved under this skill's directory:
-  ```bash
-  bash "<skill-dir>/scripts/verify-build.sh" [--help] [IMAGE_NAME]
-  ```
-  Replace `<skill-dir>` with the absolute path of the folder that contains this `SKILL.md`; the `scripts/` path is relative to that folder, not to the project. Do not change into the skill directory first: the script builds whatever is in the current directory. If the script is missing (some distributions, such as the Claude plugin, omit `scripts/`) or the skill directory cannot be resolved, run `docker build -t verify-build-test .`, then `docker images verify-build-test` and `docker inspect verify-build-test --format '{{.Config.User}}'`. Exit status is `0` when all Docker commands succeed or help is requested, the failing Docker command's non-zero status when verification fails, and `2` for invalid arguments.
+Resolve the build context, Dockerfile and target from the project's CI or Compose configuration. The context controls which files COPY can see. A monorepo may build each component separately. Use static checks for review. Only run the helper for a requested local build with trusted sources.
+
+```bash
+bash "<skill-dir>/scripts/verify-build.sh" --context ./backend -f ./backend/Dockerfile verify-backend
+```
+
+Replace `<skill-dir>` with the directory containing this SKILL.md. Paths are relative to the invocation directory. Context defaults to `.`, the Dockerfile to the context's Dockerfile and the image to `verify-build-test`. For other settings such as build targets or if the helper is unavailable, use the project's exact local build command without publishing. The helper reports size and configured user. Review the output separately. Docker errors propagate and invalid options return 2.
 
 ## Checks
 

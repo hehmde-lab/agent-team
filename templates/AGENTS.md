@@ -14,5 +14,6 @@ Follow [team instructions](https://github.com/hehmde-lab/agent-team/blob/main/AG
 
 ## Checks
 
-- <Change type> → <working directory, prerequisites, command and expected result>
+- Run `lab verify --plan` and `lab verify` from this root. See [team verification](https://github.com/hehmde-lab/agent-team/blob/main/docs/engineering/verification.md).
+- <Additional behavior> → <working directory, prerequisites, command and expected result>
 - <Integration> → <required services and what can be checked offline>

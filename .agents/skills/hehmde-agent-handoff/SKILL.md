@@ -1,10 +1,12 @@
 ---
 name: hehmde-agent-handoff
-description: Coordinate and hand off Hehmde Lab work between agents or sessions when responsibilities or repository boundaries overlap.
+description: Transfer work between agents or sessions, assign overlapping responsibilities or resume a delegated change. Skip uninterrupted single-owner tasks.
 ---
 
-# Coordinate a handoff
+# Hand off work
 
-State the objective, affected repositories and files, relevant issue or user request, constraints, current findings, and expected deliverable. When parallel work is authorized and useful, agree on ownership of files and interfaces and communicate overlapping changes before integration. A handoff does not itself authorize launching agents or external actions.
+- **Assignment** — Give the outcome, request, each repository and base revision, owned paths, existing edits to preserve, interface dependencies, constraints, risks and acceptance checks. For a shared platform change include the declaration and affected provider contract. Assign one writer per path and coordinate any transfer before editing.
+- **Return** — Identify the revision inspected, changed paths, concrete results, working directories, commands, failures, skipped checks and open questions. Distinguish verified behavior from proposals.
+- **Resume** — Compare the reported revision and paths with current HEAD, local changes and new files. If they differ, inspect the intervening changes, reconcile ownership and repeat affected checks before integrating. Never overwrite another worker's changes or reuse a stale pass.
 
-Return concrete results with file paths, checks and their outcomes, unresolved questions, and any follow-up. Preserve the distinction between verified behavior and proposals. The receiving agent checks the current state before using the handoff, since shared files and task status may have changed.
+A handoff grants no permission to launch agents, publish or deploy.

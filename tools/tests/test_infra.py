@@ -1,0 +1,172 @@
+"""Exercise verification planning without requiring Docker, credentials or a cluster."""
+
+import contextlib
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from lab import infra
+
+
+class InfrastructureTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.files = set()
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                COMPOSE_FILE="",
+                LAB_PLATFORM_ROOT=str(self.root / "provider"),
+            )
+        )
+
+    def add(self, file, content=""):
+        self.files.add(Path(file))
+        target = self.root / file
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+
+    def plan(self, profile):
+        return [
+            c for c in infra.discover(self.root, self.files) if c.profile == profile
+        ]
+
+    def test_compose_local_and_explicit_order(self):
+        self.add("docker-compose.yml")
+        self.add("compose.local.yaml")
+        self.add(".env.example")
+        [check] = self.plan("compose")
+        self.assertEqual(
+            check.argv[-8:],
+            (
+                "--env-file",
+                ".env.example",
+                "-f",
+                "docker-compose.yml",
+                "-f",
+                "compose.local.yaml",
+                "config",
+                "--quiet",
+            ),
+        )
+        os.environ["COMPOSE_FILE"] = "docker-compose.yml"
+        self.assertNotIn("compose.local.yaml", self.plan("compose")[0].argv)
+        os.environ["COMPOSE_FILE"] += os.pathsep + "missing.yaml"
+        self.assertTrue(self.plan("compose")[0].reason)
+
+    def test_custom_build_layout_and_prebuilt_images(self):
+        self.add(
+            "platform-values.yaml",
+            """components:
+  api:
+    build: { context: services, dockerfile: packaging/service }
+  prebuilt:
+    build: { enabled: false }
+""",
+        )
+        self.add("services/application.py")
+        self.add("packaging/service")
+        [check] = self.plan("docker")
+        self.assertEqual(check.component, Path("packaging"))
+        self.assertEqual(check.argv[0], "hadolint")
+        self.assertIn("LAB_PLATFORM_ROOT", self.plan("platform")[0].reason)
+        self.add("provider/helm/application/Chart.yaml")
+        with patch("lab.infra.shutil.which", return_value=None):
+            self.assertIn("helm", self.plan("platform")[0].reason)
+        with patch("lab.infra.shutil.which", return_value="/bin/helm"):
+            self.assertIn("contract", self.plan("platform")[0].argv)
+
+    def test_compose_requires_a_choice_between_multiple_bases(self):
+        self.add("compose.yaml")
+        self.add("docker-compose.yml")
+        self.assertIn("COMPOSE_FILE", self.plan("compose")[0].reason)
+        os.environ["COMPOSE_FILE"] = "compose.yaml"
+        self.assertFalse(self.plan("compose")[0].reason)
+
+    def test_plugin_fallback_without_running_docker(self):
+        self.add("compose.yaml")
+        self.add("docker-config/cli-plugins/docker-compose")
+        os.environ["DOCKER_CONFIG"] = str(self.root / "docker-config")
+        (self.root / "docker-config/cli-plugins/docker-compose").chmod(0o755)
+        with patch(
+            "lab.infra.shutil.which",
+            side_effect={"docker-compose": None, "docker": "/usr/bin/docker"}.get,
+        ):
+            self.assertEqual(self.plan("compose")[0].argv[:2], ("docker", "compose"))
+
+    def test_invalid_declarations_are_blocking(self):
+        for value in (
+            "{}",
+            "components: [",
+            "components: {api: {}}",
+            "components: {api: {build: {context: ..}}}",
+            "components: {api: {build: {enabled: 'false'}}}",
+        ):
+            with self.subTest(value=value):
+                self.add("platform-values.yaml", value)
+                self.assertTrue(self.plan("platform")[0].reason)
+
+    def test_samples_are_exempt_but_skill_scripts_are_checked(self):
+        self.add(".agents/skills/tool/assets/Dockerfile.go")
+        self.add(".agents/skills/tool/scripts/example.sh")
+        self.assertFalse(self.plan("docker"))
+        shell = self.plan("shell")
+        self.assertEqual(
+            {check.stage for check in shell}, {"format", "format:check", "lint"}
+        )
+        for check in shell:
+            self.assertTrue(check.argv[-1].endswith("example.sh"))
+            self.assertEqual("-w" in check.argv, check.stage == "format")
+
+    def test_changed_shell_file_loses_format_exemption(self):
+        self.add("deploy.sh")
+        self.add(
+            ".lab-format-baseline.json",
+            json.dumps({"deploy.sh": hashlib.sha256(b"").hexdigest()}),
+        )
+        self.assertEqual({c.stage for c in self.plan("shell")}, {"lint", "format"})
+        self.add("deploy.sh", "#!/bin/bash\n")
+        self.assertIn("format:check", {c.stage for c in self.plan("shell")})
+
+    def test_render_requires_workloads_and_checks_expected_denial(self):
+        self.add("platform-values.yaml", "components: {api: {}}")
+        rendered = """kind: Deployment
+metadata: {name: example-api, namespace: example}
+---
+kind: Service
+metadata: {name: example-api, namespace: example}
+"""
+        with (
+            contextlib.chdir(self.root),
+            patch("lab.infra._helm", side_effect=["", rendered, ""]) as helm,
+        ):
+            infra.contract("chart")
+            self.assertTrue(helm.call_args.kwargs["reject"])
+        with contextlib.chdir(self.root), patch("lab.infra._helm", return_value=""):
+            with self.assertRaisesRegex(ValueError, "Missing Deployment"):
+                infra.contract("chart")
+
+    def test_arbitrary_helm_failure_is_not_a_verified_rejection(self):
+        result = subprocess.CompletedProcess(
+            [], 1, "private output", "unexpected error"
+        )
+        with patch("lab.infra.subprocess.run", return_value=result):
+            with self.assertRaisesRegex(
+                ValueError, "Expected offline Helm rejection"
+            ) as error:
+                infra._helm("template", "example", ".", reject=("guard missing",))
+            self.assertNotIn("private", str(error.exception))
+
+    def test_missing_gateway_registration_rejected_before_overrides(self):
+        self.add("platform-values.yaml", "gateway: {automaticReconciliation: true}")
+        with contextlib.chdir(self.root), patch("lab.infra._helm") as helm:
+            with self.assertRaisesRegex(ValueError, "require registration"):
+                infra.contract("chart")
+            helm.assert_not_called()

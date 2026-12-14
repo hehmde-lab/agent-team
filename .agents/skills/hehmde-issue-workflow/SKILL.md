@@ -1,6 +1,6 @@
 ---
 name: hehmde-issue-workflow
-description: Prepare, investigate, or update a GitHub issue in the owning repository when managing a task or recording an actionable finding.
+description: Draft, investigate or update a specific GitHub issue, or record a requested actionable finding. Skip routine code fixes with no issue task.
 ---
 
 # Work with issues

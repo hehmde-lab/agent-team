@@ -6,6 +6,7 @@ Start in the repository that owns the task. Its `AGENTS.md` and implementation s
 
 - [Workflow](docs/engineering/workflow.md) covers discovery, delegation and handoffs.
 - [Documentation ownership](docs/engineering/documentation.md) explains where to keep changes.
+- [Code quality](docs/engineering/code-quality.md) defines formatting, feature ownership and test expectations.
 - [Verification](docs/engineering/verification.md) covers checks and reporting.
 
 ## Organization standards
