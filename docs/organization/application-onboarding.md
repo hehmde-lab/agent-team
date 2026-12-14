@@ -12,7 +12,7 @@ Adapt the [starter instructions](../../templates/AGENTS.md) for local rules, sou
 This example uses the repository, release and namespace `example-app`. Substitute the target release, namespace and values throughout. Pass environment-specific non-secret overrides on each Helm invocation and keep one checked-in declaration.
 Its web UI and API listen on port 8080. Only the API needs PostgreSQL and
 Silo. Reserve a unique database, role, bucket and policy. Check available
-storage. If using the shared gateway, confirm registration capacity and select an unused HTTPS origin on the portal tailnet. See [managed application setup](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#deploy-a-protected-application) for the two-stage command.
+storage. If using the shared gateway, confirm registration capacity and reserve an unused application slug on the shared portal origin. See [managed application setup](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#deploy-a-protected-application) for the two-stage command.
 
 Start with the values below. Adapt the environment names, health checks,
 resource requests and origin. The example leaves registration and routes
@@ -47,7 +47,7 @@ applicationConfig:
     POSTGRES_PORT: "5432"
     POSTGRES_DB: example_app
     S3_ENDPOINT: http://silo.platform.svc.cluster.local:9000
-    MEDIA_PREFIX: /media
+    MEDIA_PREFIX: /signed-media/example-app
     PUBLIC_ORIGIN: https://platform-gateway.example.ts.net
 
 infrastructure:
@@ -134,7 +134,7 @@ status, events and Secret key names. Preserve existing credentials and data.
 
 ## 4. Activate and verify the shared gateway
 
-1. Verify the imported registration, provider, policy binding, group membership, nonmember denial, MFA and recovery access. Confirm the provisioned administrator UID. For an initial manual assignment use the [shared writer lock](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md).
+1. Verify the imported registration, shared proxy provider, app-specific policy binding, group membership, nonmember denial, MFA and recovery access. Confirm the provisioned administrator UID. For an initial manual assignment use the [shared writer lock](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md).
 2. Install the [shared portal](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/tailscale-access.md#publish-the-shared-origin) with publication disabled and verify the configured HTTPS origin. For a fresh gateway, complete these manual checks before enabling the platform reconciler. A generated Secret alone does not enable it.
 3. Choose the appropriate verification path.
    - **Automatic.** With the platform reconciler enabled, install or upgrade with `gateway.automaticReconciliation=true`, registration enabled and routes closed. Inspect the hook, policy, outpost and protected evidence. If the initial install already completed this closed automatic release, use its evidence.

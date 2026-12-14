@@ -27,7 +27,7 @@ The diagram shows the system after gateway activation. A fresh installation star
 ### How a request reaches an application
 
 1. Tailscale makes the HTTPS gateway reachable to permitted devices. Traefik selects a route by host and path.
-2. The gateway removes client-supplied identity headers. Authentik checks the session and application policy. The backend receives trusted identity information only through the protected path.
+2. The gateway removes client-supplied identity headers. Authentik checks the session. The app-specific forward-auth check enforces users-group membership on UI and API requests. The backend receives trusted identity information only through the protected path.
 3. The application decides what the user may do with the requested record. PostgreSQL stores structured data. Silo exposes an S3-compatible API for private objects.
 4. For a signed read, the backend authorizes the user and returns a short-lived URL. The browser requests the object through the gateway. The proxy preserves the signed request while removing the external path prefix. Silo checks the signature.
 
@@ -37,7 +37,7 @@ See [security](security.md) for the checks required before accepting traffic.
 
 - **One platform release** manages shared services, local storage and common policy. A shared service restart affects every application using it.
 - **One release per application** uses a reusable Helm chart and an application-owned values file. It can include workloads, access policies, provisioning and gateway registration.
-- **Protected application registrations** use separate HTTPS hosts, blueprints and verification records. The shared Authentik worker mounts a configurable number of slots without an application list. All outpost writers share one lock.
+- **Protected application registrations** share the portal origin and one Authentik proxy provider. Each release owns a separate path, blueprint, group check and verification record. The shared Authentik worker mounts a configurable number of slots without an application list. All outpost writers share one lock.
 
 Separate databases, roles and buckets limit accidental access. Installation remains a privileged operation. The design assumes trusted operators and a single host failure domain. Rescheduling a container cannot recover a failed disk.
 
