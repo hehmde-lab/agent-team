@@ -1,21 +1,80 @@
-# Private Tailscale access
+# Provide private access through Tailscale
 
-The Authentik design uses a shared HTTPS gateway, not a standalone Gugum ingress. The Home Platform chart manages the gateway, its Tailscale ProxyGroup and routes; Gugum uses paths on the shared origin. The Pi gateway is enabled using published Home Platform chart 0.10.1 as Helm revision 15; Gugum itself is not deployed. Follow the configuration and remaining security checks in `helm/home-platform/AUTHORIZATION.md` in the separate `home-platform` checkout before changing or relying on it.
+The shared gateway accepts HTTPS on the tailnet. Tailscale controls who can
+reach it. Authentik checks identity, MFA and application membership. Each app
+still enforces its own permissions. Keep Funnel disabled.
 
-## Operator and hostname
+## Prepare the operator
 
-The platform chart can create a K3s `HelmChart` resource for the pinned Tailscale Operator in the `tailscale` namespace. K3s manages the operator as a separate Helm release. The server setup script enables it and creates or reuses its `operator-oauth` Secret; protect that Secret and do not put its credentials in Helm values. When configuring it separately, follow the [operator installation guide](https://tailscale.com/docs/kubernetes-operator/install-operator) and preserve other platform values.
+During [Debian setup](debian-bootstrap.md), the bootstrap script creates missing
+`tag:k8s-operator` and `tag:k8s` ownership entries, enables MagicDNS and HTTPS,
+and creates an OAuth client for the operator. If `tailscale/operator-oauth`
+already exists, setup reuses it and skips these API changes. Verify the
+settings in that case. Certificate transparency logs may reveal DNS names.
 
-The operator rollout and tailnet registration must be checked separately from the parent Helm release. Keep the operator enabled on subsequent upgrades: removing its `HelmChart` resource can cause K3s to uninstall it. Review existing proxy resources before any removal or rollback.
+K3s manages the operator through a separate Helm release. Keep
+`tailscaleOperator.enabled` on during platform upgrades. Removing its
+`HelmChart` can uninstall the operator. Verify both rollout and registration
+in the Tailscale console before continuing.
 
-Choose one gateway name and the exact HTTPS origin under the tailnet DNS suffix, such as `https://hehmde.<tailnet>.ts.net`. The setup script derives the suffix using the operator; Authentik must use the same origin. Enable MagicDNS and HTTPS in Tailscale. Verify that the assigned hostname matches the configured origin; a name collision can change it. Tailscale provisions a certificate, and the first connection may take time. Never enable Funnel for this gateway.
+```bash
+sudo k3s kubectl -n kube-system get helmchart tailscale-operator
+sudo k3s kubectl -n tailscale rollout status deployment/operator --timeout=10m
+```
 
-## Access controls and verification
+Review the [tailnet policy](https://tailscale.com/docs/features/access-control/grants)
+for TCP 443 to the gateway tag, normally `tag:k8s`. Check what else uses this
+tag. Existing broad grants and ACLs remain effective. Test intended and denied
+connections before narrowing any rules and preserve administrator access.
 
-The current gateway ProxyGroup uses `tag:k8s`, not the historical standalone `tag:gugum` node. The owner chose to allow tailnet members to reach the gateway; Authentik independently restricts application access. Review the complete tailnet policy and give only intended users and devices access to the gateway on TCP 443. Tailscale grants and ACLs are additive: an existing wildcard rule can still permit access even when a narrower grant is added. Replacing a broad rule can affect other tailnet services, so inventory required connections, test the proposed policy, and preserve a recovery path before changing it. See [Tailscale grants](https://tailscale.com/docs/features/access-control/grants).
+## Isolate Traefik before publishing
 
-Tailnet access and Authentik application access are separate controls. The Pi has verified member MFA login, nonmember denial and authenticated header clearing against a temporary synthetic target, plus selected direct LAN and non-proxy Pod denials; the target was removed after testing. These checks do not establish every RBAC, host or network path. After Gugum deployment, verify the assigned hostname, TLS, login/logout and real signed media uploads and downloads, and test recovery. Keep the Silo bucket private. The signed `/media` route is a capability URL path to Silo and must preserve the signed request; it is not the Authentik-protected UI route.
+A platform administrator stages these changes in the
+[platform chart](../platform-chart.md). Review existing access paths and
+ownership first. Switching Traefik to ClusterIP can interrupt other LAN routes.
 
-## Historical standalone ingress
+1. With `authorization.enabled` false, set `authorization.tailscale.enabled`,
+   `httpsIngress` and `isolationManaged` to true in the Tailscale section.
+   Keep `publishIngress` false. These changes prepare the proxy and isolation.
+2. Verify the Traefik Service has no external IP or NodePorts. Check proxy
+   labels, the actual NetworkPolicy and any other policies adding access.
 
-Earlier Gugum instructions used a separate `gugum-private` ingress and `tag:gugum`, optionally shared with individual tailnet users. That design and its `-TailscaleFqdn` deployment option do not describe the current shared Authentik gateway. Do not apply those instructions or remove existing routes based on this historical description; use the current chart and its reviewed migration and recovery plan.
+   ```bash
+   sudo k3s kubectl -n kube-system get service traefik -o wide
+   sudo k3s kubectl -n kube-system describe networkpolicy platform-traefik-gateway-only
+   sudo k3s kubectl get proxygroup platform-gateway
+   sudo k3s kubectl -n tailscale get pods -l home-platform.hehmde.dev/gateway-proxy=platform-gateway
+   ```
+
+3. Verify the proxy can reach Traefik's web port. An unrelated Pod and a
+   separate LAN client using the old address must fail. Set
+   `authorization.tailscale.isolationAcknowledged` only after these checks.
+   Follow the [authorization guide](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md)
+   for the exact controls and how to reverse isolation safely.
+
+## Publish the shared origin
+
+Coordinate with [application registration](application-onboarding.md).
+Use one host for `authorization.domain` and `authorization.authHost`, such
+as `platform-gateway.example.ts.net`. Its first label must match
+`authorization.tailscale.hostname`. The HTTPS origin must match both
+`identity.authentik.baseUrl` and the app configuration.
+
+After checking provider, binding, MFA and outpost assignment, acknowledge
+`identity.authentik.policyConfigured`. For app-owned routing, review the
+migration prerequisites before enabling `authorization.applicationOwnedGateway`
+and `authorization.applicationOwnedGatewayMigrationAcknowledged`. Enable `authorization.enabled` to install
+the shared portal and routing guards. Keep publication off while verifying
+the app routes and isolation. Then enable `authorization.tailscale.publishIngress`.
+
+```bash
+sudo k3s kubectl -n platform get ingress platform-authentik-portal
+sudo k3s kubectl -n kube-system get ingress platform-tailscale-gateway
+```
+
+Check the assigned DNS name and certificate. Resolve any naming collision
+before sharing links. Verify member MFA and logout, nonmember denial,
+off-tailnet denial and rejection of client-supplied identity headers.
+For signed media, test upload and download while confirming unsigned access
+fails. If checks fail, withdraw publication and preserve the isolation rules
+while investigating.

@@ -1,39 +1,95 @@
-# Backup and restore
+# Backup and recovery
 
-The single Raspberry Pi and SSD provide no hardware redundancy. `Retain`, separate directories, and Silo erasure
-metadata are not backups.
+**Planned** — The charts retain local volumes. They do not create scheduled
+backups or off-host copies. The schedule, retention periods, encryption tool
+and destination remain open. Verify recovery before destructive changes.
 
-## Requirements
+The platform operator owns encrypted off-host copies, access controls and
+recovery drills. Each application team identifies its data, explains how to
+pause writes and verifies the restored service.
 
-- Keep at least one encrypted copy on a physically separate device or remote system.
-- Create consistent PostgreSQL custom-format dumps for each application and Authentik database with `pg_dump -Fc`; never copy the live PostgreSQL directory as a logical backup. Preserve the separately secured administrator credential, database and role definitions, application credentials and Authentik secret key needed to recreate access.
-- Copy Silo objects through its S3 API with `mc mirror`; never copy or edit Silo's internal files while it runs.
-- Record the application, database, bucket, timestamp, tool versions, object count, and dump checksum.
-- Keep recovery/encryption keys separately from the backup media.
-- Test restoration into isolated namespaces at least quarterly and after changing tooling.
+## What to preserve together
 
-## K3s datastore and Secret-encryption recovery
+| Data | Recovery material |
+| --- | --- |
+| Applications | One PostgreSQL custom-format dump per database, matching Silo objects, bucket policies and quotas, database roles and grants, app Secrets, migrations and release versions |
+| Authentik | Its `authentik` database, secret key, installation identity, `platform-authentik` and reconciler Secrets, immutable `platform-bootstrap` identity and application copies |
+| Server | Protected `/root/home-platform-credentials`, matching administrator Secrets, Helm values and versions, operator credentials and network configuration |
+| K3s | Consistent datastore backup, matching server configuration, `/var/lib/rancher/k3s/server/token` and `/var/lib/rancher/k3s/server/cred/encryption-config.json` |
 
-Record the actual datastore type first: single-server K3s commonly uses SQLite, while embedded etcd and external databases require different backup and restore procedures. Follow the [K3s datastore backup guide](https://docs.k3s.io/datastore/backup-restore) for the actual configuration; do not assume an etcd snapshot covers SQLite or application PostgreSQL/Silo data. Capture a consistent datastore recovery point with its matching `/var/lib/rancher/k3s/server/token`, server configuration and `/var/lib/rancher/k3s/server/cred/encryption-config.json`. The token and encryption configuration contain sensitive recovery material: store encrypted off host with restricted access, never print or commit them, and retain the matching key versions for every retained datastore backup. Test restoration in an isolated environment before depending on it.
+Check the actual K3s datastore type. Follow the [K3s backup procedure](https://docs.k3s.io/datastore/backup-restore)
+for SQLite, embedded etcd or an external datastore. A cluster snapshot
+excludes the application volumes. Keep matching keys for every retained
+snapshot, especially across [encryption key rotation](https://docs.k3s.io/cli/secrets-encrypt).
+K3s Secret encryption does not protect exported data or host files.
 
-Fresh installs enable K3s Secret encryption; this protects Kubernetes Secret values in the datastore, not host-root access, mounted Secrets, application data, or plaintext exports and backups. `k3s secrets-encrypt status` reports provider/rotation state but does not prove all historical records were rewritten. For key rotation or an existing installation, take a verified recovery point first and follow the version-specific [K3s encryption procedure](https://docs.k3s.io/cli/secrets-encrypt); do not remove old keys or discard matching recovery material until the documented rotation and isolated restore checks have succeeded. No live encryption, rotation or restore has been verified by this repository change.
+## Capture a consistent recovery point
 
-## Gugum restore verification
+1. Record the UTC timestamp, database, bucket, schema version, release
+   revisions and tool versions. Pause writes, including workers and direct
+   uploads. Keep them paused through both database and object capture.
+2. Export through PostgreSQL and the Silo S3 API. Never copy live data
+   directories. A database dump omits cluster roles and Kubernetes Secrets.
+   Save these separately through the protected backup process.
+3. Compare object counts and total bytes. Preserve checksums and a recovery
+   manifest. Resume writes after verifying the paired export. Keep at least
+   one encrypted copy on a different device or remote system, with decryption
+   keys held separately. Verify that copy can be read.
 
-A Gugum recovery test must verify:
+### Manual export example
 
-- Flyway reports the expected schema version;
-- Ukrainian titles and descriptions are byte-preserved;
-- database asset records match restored objects and previews;
-- signed viewing and downloading work without making the bucket public;
-- deleted-memory retention metadata remains correct.
+Use a trusted machine with PostgreSQL client tools compatible with the
+server. Configure the `backup` PostgreSQL service and `source` S3 alias
+privately with scoped access. Use a new directory on encrypted storage.
 
-## PostgreSQL backup and restore
+```bash
+set -eu
+umask 077
+cd "${ENCRYPTED_STAGING:?choose encrypted staging}"
+point="$(date -u +%Y%m%dT%H%M%SZ)-example-app"
+mkdir "$point"
+cd "$point"
+PGSERVICE=backup pg_dump -Fc -d example_app -f example_app.dump
+PGSERVICE=backup pg_dump -Fc -d authentik -f authentik.dump
+pg_restore --list example_app.dump >/dev/null
+pg_restore --list authentik.dump >/dev/null
+mc mirror source/example-app-media ./objects
+mc du source/example-app-media
+find example_app.dump authentik.dump objects -type f -exec sha256sum {} + > SHA256SUMS
+sha256sum --check --quiet SHA256SUMS
+```
 
-The shared `postgres` service contains separate logical databases for applications and Authentik. Back up each database, including Authentik, and protect the dumps and credentials separately from the cluster. A database dump does not contain cluster roles or Kubernetes Secrets. Preserve the database names, role and grant definitions, and recovery-critical Secrets through the approved encrypted backup process. Do not expose passwords in commands or logs.
+Repeat for each database and bucket with its own authorized account.
+A mirror captures current objects only. Use a version-aware export if history
+matters. Preserve dump bytes during transfer. Treat a failed command or
+mismatch as an incomplete recovery point.
 
-For a consistent Gugum dump, run `pg_dump -Fc` against `family_service` using a suitably authorized account. If using Windows PowerShell, write the dump inside the PostgreSQL pod and transfer its bytes with `kubectl cp`, rather than piping binary output through the shell. Store the result encrypted off host and remove any temporary pod copy after confirming the transfer. Also back up Authentik's database and its secret key and installation identity; losing those can prevent recovery even if the database is available.
+## Rehearse recovery
 
-For recovery, restore into an isolated PostgreSQL instance first. Recreate the intended database and restricted application role, then use `pg_restore --exit-on-error` with ownership and grants appropriate to that role. Restore the matching Secrets and Silo objects, start the application, and perform the verification above. Verify Authentik recovery and sign-in separately. Rehearse the precise commands and role ownership before attempting a production restore; the backup and restore procedure has not yet been tested against this PostgreSQL deployment.
+At least quarterly and after changing tooling, restore an off-host copy to
+an isolated environment. Use independent storage and endpoints. Prevent
+the restored services from joining the production tailnet or contacting
+production databases and buckets.
 
-Exact automated backup Jobs, retention periods, encryption tooling, and off-host destinations remain to be selected before production use.
+1. Decrypt and verify the copy. For cluster recovery, restore the K3s
+   datastore with the matching keys and configuration. Confirm Secrets
+   are readable without logging them. Keep writers and integrations paused.
+2. Recreate the expected roles, empty databases, private buckets, policies
+   and quotas. Check ownership and grants. Confirm the `restore` PostgreSQL
+   service and `recovery` alias point only to isolated services.
+
+   ```bash
+   sha256sum --check --quiet SHA256SUMS
+   PGSERVICE=restore pg_restore --exit-on-error -d authentik authentik.dump
+   PGSERVICE=restore pg_restore --exit-on-error -d example_app example_app.dump
+   mc mirror ./objects recovery/example-app-media
+   mc du recovery/example-app-media
+   ```
+
+3. Restore the matching identity and application Secrets. Verify administrator
+   UID, MFA, membership and sign-in. Confirm schema versions, grants, row
+   counts, non-ASCII text, object checksums and database references. Test
+   signed transfers and denial of unauthorized access.
+4. Record recovery time, data gaps and failures. For real recovery, keep
+   the original data intact until the operator and app owner verify the
+   replacement and approve returning traffic.

@@ -1,37 +1,50 @@
-# Hehmde Lab architecture
+# How the lab fits together
 
-The lab runs family services on a shared, self-hosted Kubernetes platform. `home-platform`
-owns K3s, storage, shared PostgreSQL and S3-compatible object storage, the ingress controller, and reusable Helm charts.
-Authentik and each application use separate logical databases and restricted roles on the same server.
-Each application owns its workloads, resource declarations, routes, schema migrations, and
-restricted credentials. The coordinator maintains this overview and the cross-project contract.
+A single Debian server runs K3s, a Kubernetes distribution. Applications share the cost of running a database, object storage and identity services. Each application controls its own data model, access rules and release schedule.
 
-Gugum stores metadata in its own PostgreSQL database and media in a private object-storage bucket. Its backend
-authorizes requests and issues short-lived signed media URLs. Applications do not receive platform
-administrator credentials or access platform data directories. `/gugum` serves the UI, `/gugum/api`
-serves its API, and `/media` forwards signed requests to the object store, preserving the host, method, body,
-and query while stripping only `/media`. The object store is exposed internally by the `silo` service.
-The shared gateway routes the API to the backend and signed media to Silo; the Gugum frontend serves only the single-page app. Signed media URLs use the incoming host only when it matches a configured public origin. The Pi gateway has been tested with temporary synthetic targets, but Gugum itself is not yet deployed or verified end to end.
+## Implemented
 
-Gugum supplies values to the reusable application chart, which renders workloads, routes, and
-optional infrastructure provisioning. Configuration stays in the owning application repository;
-shared infrastructure, chart implementation, and manually dispatched application-image publishing workflow stay in `home-platform`. Application-owned component values select the build inputs and image destinations; published release manifests record the component digests for deployment. Existing releases require
-a rehearsed Helm ownership migration; rendering alone does not verify cluster behavior. The Pi currently runs the shared platform chart; Gugum has not yet been deployed on this fresh installation.
+```mermaid
+flowchart LR
+  Browser -->|Private HTTPS| TS[Tailscale proxy]
+  subgraph Cluster[Single K3s cluster]
+    TS --> Router[Traefik]
+    Router <-->|Check session and group| Auth[Authentik outpost]
+    Router -->|UI| Web[Application frontend]
+    Router -->|API and identity| API[Application backend]
+    Router -->|Signed object read| Object[Silo]
+    API -->|Application role| DB[(PostgreSQL)]
+    API -->|Bucket credentials| Object
+    Identity[Authentik server and worker] -->|Identity database| DB
+    Auth --- Identity
+    DB --> Disk[Local persistent storage]
+    Object --> Disk
+  end
+```
 
-Gugum's single `platform-values.yaml` also holds its gateway declaration. An undeployed chart change moves application registration and routes into the application release, using a single protected platform registration slot; the live platform still uses the earlier platform-owned configuration. A chart-managed Job uses a scoped Authentik account to verify registration and add its provider under a cooperative single-writer lock; a later Helm operation activates routes using protected evidence. An isolated AMD64 rehearsal exercised the Job and chart stages with test gateway resources; real ingress, ownership migration and Pi ARM64 remain unverified. Image publication is dispatched from the application repository through a pinned Home Platform reusable workflow, using the caller's source and package permissions.
+The diagram shows the system after gateway activation. A fresh installation starts with the gateway closed. The application shown uses both optional data services. Internal services may need neither a browser route nor storage.
 
-## Authorization gateway
+### How a request reaches an application
 
-The Pi runs Authentik with a separate role and database on shared PostgreSQL and a Tailscale HTTPS gateway at `hehmde.tailb26227.ts.net`. Traefik uses a ClusterIP service and accepts ingress only from the labeled Tailscale proxy under the managed network policy. The owner chose to permit tailnet members to reach the gateway; Authentik enforces the application group policy separately. There is no Funnel.
+1. Tailscale makes the HTTPS gateway reachable to permitted devices. Traefik selects a route by host and path.
+2. The gateway removes client-supplied identity headers. Authentik checks the session and application policy. The backend receives trusted identity information only through the protected path.
+3. The application decides what the user may do with the requested record. PostgreSQL stores structured data. Silo exposes an S3-compatible API for private objects.
+4. For a signed read, the backend authorizes the user and returns a short-lived URL. The browser requests the object through the gateway. The proxy preserves the signed request while removing the external path prefix. Silo checks the signature.
 
-On 2026-12-13, a temporary synthetic target confirmed allowed-user login with MFA and identity headers, denial of a signed-in nonmember, rejection of anonymous forged headers, and removal of authenticated forged headers. Tests also verified that an unrelated Pod and the Pi LAN ports could not reach Traefik, while the labeled proxy could. The synthetic target was removed afterward. This does not verify real Gugum uploads, downloads, API behavior, all RBAC principals, or recovery. The Pi was reconciled to published Home Platform chart 0.10.1 as Helm revision 15; the published OCI digest is sha256:1895fcc8e5f39e2bd0facffd39ea1fe01c9116d20f8858a809a41898ac3c512c. See `home-platform/helm/home-platform/AUTHORIZATION.md` for limits and recovery.
+See [security](security.md) for the checks required before accepting traffic.
 
-## Details
+### What changes together
 
-- [Gugum project instructions](gugum/instructions.md)
-- [Home Platform project instructions](home-platform/instructions.md)
-- [Gugum architecture and product handoff](gugum/architecture.md)
-- [Gugum and platform integration](gugum/platform-integration.md)
-- [Home Platform architecture](home-platform/architecture.md)
-- [Gugum product, backlog, and deployment](gugum/)
-- [Platform deployment and operations](home-platform/)
+- **One platform release** manages shared services, local storage and common policy. A shared service restart affects every application using it.
+- **One release per application** uses a reusable Helm chart and an application-owned values file. It can include workloads, access policies, provisioning and gateway registration.
+- **One protected registration slot** currently supports a single application on the shared Authentik gateway. A separate Kubernetes namespace does not create another slot. An operator must resolve this constraint before adding a second gateway application.
+
+Separate databases, roles and buckets limit accidental access. Installation remains a privileged operation. The design assumes trusted operators and a single host failure domain. Rescheduling a container cannot recover a failed disk.
+
+## Planned
+
+Automated off-host backups and recurring recovery checks remain to be built. Follow the [recovery plan](home-platform/runbooks/backup-restore.md) before changing stateful services.
+
+## Next steps
+
+Use the [ownership contract](platform-contract.md) to decide where a change belongs, the [platform design](home-platform/architecture.md) for service and storage details, and the [catalog](applications.md) for application-specific behavior.

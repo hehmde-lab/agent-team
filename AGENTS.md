@@ -1,6 +1,10 @@
 # Hehmde Lab agent team
 
-This repository owns the shared agent configurations in `.codex/agents/` and shared skills in `.agents/skills/` for the Hehmde Lab projects. Before working on an application, locate its checkout and read its applicable shared project instructions: `docs/project/instructions.md`, plus task-relevant documentation. Treat these as project instructions for work on that repository. Secondary project folders are not automatically included in the instruction chain. For architecture and cross-repository work read `docs/architecture.md` and its relevant linked documents. Shared project documentation lives under `docs/` here.
+This repository owns [shared agents](.codex/agents/), [skills](.agents/skills/) and [system documentation](README.md).
+Read [architecture](docs/architecture.md) and the [platform contract](docs/platform-contract.md) for cross-repository changes.
+For platform work read [platform instructions](docs/home-platform/instructions.md). For an application, locate its checkout through the [catalog](docs/applications.md) and read its own AGENTS.md, README and task-relevant documents. Secondary checkouts may be outside the automatic instruction chain.
+
+Keep application details in the application repository. Use neutral examples in shared guides and update the catalog when adding a project. Describe capabilities as implemented or planned. Keep hardware-specific details out of the architecture.
 
 ## Organization-wide task routing
 

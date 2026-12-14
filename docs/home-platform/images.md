@@ -1,77 +1,29 @@
-# Platform image builds
+# Images and runtime dependencies
 
-The Home Platform GitHub Actions workflow builds `linux/arm64` images and
-publishes them to `ghcr.io/hehmde-lab/home-platform/{mc,kubectl}`. A successful run is
-required before the helper charts' default `latest` references can be pulled. Image publication and
-package visibility are managed in GitHub; checking in the workflow does not publish images or
-make packages public. The workflow rebuilds periodically and can be run manually, but deployment
-and restart remain operator actions. Each image is first pushed under a run-specific tag, then
-Trivy scans its `linux/arm64` image for OS and library vulnerabilities. The published images are
-intended for the ARM64 Raspberry Pi and cannot be used directly on AMD64 hosts.
-HIGH and CRITICAL findings, including issues without a known fix, are reported but do not block
-promotion to `latest`. A scan or infrastructure error fails the job and prevents promotion.
-Each completed scan uploads a `trivy-<image>`
-Actions artifact with the ARM64 JSON report and the image digest, retained for 30 days;
-the job log includes a concise findings summary. Build or scanner setup failures may prevent
-report creation. Reports are not uploaded to GitHub code scanning. Review findings and assess
-exposure before deploying; promotion does not mean an image is free of vulnerabilities. The candidate
-run tag is already published and must not be treated as approved. Each image is handled independently, so a failed run can leave the two
-`latest` tags at different revisions; check all jobs before rollout. Run-specific tags identify a
-build but are still mutable registry tags.
+The managed server uses upstream PostgreSQL, Silo and Authentik images. Home Platform builds two short-lived provisioning tools. App teams choose their workload images. See [CI/CD](../ci-cd.md) for publication, permissions and scan reports.
 
-For private packages, grant a GitHub credential package read access and create a Kubernetes
-registry Secret in the platform namespace through the approved secret-management process. Set
-`platform.imagePullSecrets` on both the `home-platform` chart and each `application` release:
-for example, use a non-secret values file containing `platform: { imagePullSecrets: [{ name: ghcr-pull }] }`.
-Application provisioning Jobs run in the platform namespace, so their pull Secret must exist
-there; application workloads in other namespaces need their own pull Secrets when their images
-are private. Do not commit credentials or pass them as Helm values.
+## Implemented
 
-After the fresh Pi reset, the platform release has no `ghcr-pull` Secret and Gugum is not yet installed. Before deploying Gugum with the default private images, create the appropriate namespace-local pull Secrets and retain the non-secret `imagePullSecrets` values. The application chart's provisioning Jobs also need access to the platform namespace's pull Secret.
+[Platform defaults](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/values.yaml) and [application defaults](https://github.com/hehmde-lab/home-platform/blob/main/helm/application/values.yaml) contain the exact image pins. The managed setup uses the **published chart version**. Check its effective values before rollout.
 
-The helper image defaults use `latest` and `Always`; the Silo deployment pins an upstream image digest and uses
-`IfNotPresent`. Kubernetes pulls when a Pod starts; a new registry push does not restart a running object-store Pod.
-Before changing the Silo image, review upstream release notes, verify backups and test compatibility before restarting the Silo Deployment in a maintenance window. Provisioning Jobs use the selected image on their next run.
-Helm rollback alone does not restore the prior image when both revisions refer to mutable
-`latest`: record the deployed manifest digest before changing it, then set the relevant chart
-image's `tag` to that full `sha256:...` digest and restart or upgrade. The charts render these
-custom image digests with `@`; retain the registry artifact and test recovery. A pinned digest
-may use `IfNotPresent` if desired.
+| Image | Where and why it runs |
+| --- | --- |
+| `postgres:17.11` pinned by digest | `postgres.image` supplies the server and the database Jobs for Authentik and apps. The server runs as UID 999 with `PGDATA` under its mounted claim. Keep the two charts' client and server versions compatible. |
+| `docker.io/pgsty/silo` pinned by digest | `silo.image` serves private S3 objects. Silo keeps the `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD` environment names for compatibility. The server runs as UID and GID 1000 by default. |
+| `busybox:1.37.0` | `silo.initImage` runs as root before Silo starts and changes ownership of the mounted directory. |
+| `ghcr.io/goauthentik/server:2026.8.5` pinned by digest | Authentik server, worker, bootstrap and reconciliation use this image. The application reconciliation hook pins it separately. Verify the two charts together. |
+| `ghcr.io/nginx/nginx-unprivileged:1.30.9-alpine` | The gateway's API error service handles authentication errors without sending an interactive login page to an API client. |
+| [mc](https://github.com/hehmde-lab/home-platform/blob/main/images/mc/Dockerfile) | Silo provisioning uses `silo.clientImage` in the application chart. The Dockerfile builds the pinned S3 administration client from source and includes its AGPL license in the Debian slim runtime. |
+| [kubectl](https://github.com/hehmde-lab/home-platform/blob/main/images/kubectl/Dockerfile) | `tooling.kubectlImage` combines kubectl 1.36.8 with BusyBox shell tools. It creates or checks the app Secret and reads credentials into the provisioning Jobs. |
 
-Rebuilds refresh only the components that actually change in the pinned base image tags or package
-repositories; they do not update the pinned `mc`, Go, or kubectl versions automatically,
-and do not guarantee vulnerability fixes. Review alerts and deliberately update source or base
-pins when necessary. The scanner depends on its vulnerability database and cannot guarantee the
-absence of undiscovered issues. Follow the independent Silo project's advisories as well as scanner results.
+The K3s version selects the bundled Traefik controller. `tailscaleOperator.version` pins the separate operator chart. Review controller and proxy compatibility when changing either version.
 
-## Silo object-storage server
+## Select and update a build
 
-The Pi deployment pins the public upstream PGSTY Silo image at `RELEASE.2026-12-07T07-00-00Z` by digest. The private Silo repackaging build has been retired; its separate scheduled scan reports are no longer refreshed. Follow the independent project's security advisories and assess the upstream image before changing the pin.
+1. Verify architecture support for every image. The publishing workflows target `linux/arm64`. Server initialization also supports AMD64, which requires compatible images and reviewed chart overrides.
+2. Review upstream advisories separately from the helper scans. Trivy reports HIGH and CRITICAL findings. Their presence alone does not block promotion. A rebuild does not automatically advance upstream source pins.
+3. Confirm namespace-local pull credentials. For private images, the application chart can reference `ghcr-pull` in both the platform and app namespaces. Helm registry login is separate. See [chart conventions](https://github.com/hehmde-lab/home-platform/blob/main/helm/application/README.md).
+4. Record old and new digests. The tools use `ghcr.io/hehmde-lab/home-platform/{mc,kubectl}` with `latest` and `Always` by default. A new Job can pull a different build under the same tag. For reproducibility set the helper's `tag` to the full `sha256:…` digest. App containers use `image.digest` instead.
+5. Test provisioning, identity checks and signed object operations in isolation. Verify a [recoverable backup](runbooks/backup-restore.md) and schedule downtime for shared server restarts.
 
-The earlier repackaging scan reported HIGH CVE-2026-39414 against the inherited `github.com/minio/minio` module identity. Silo identifies commit `fd69c89` as completing its fix and that commit is an ancestor of the pinned release; this may reflect fork-version identification, not independent proof that the vulnerability is absent. Review [Silo's advisory](https://silo.pgsty.com/blog/security/cve-2026-39414/), [releases](https://github.com/pgsty/silo/releases) and [security policy](https://github.com/pgsty/silo/security/policy) when assessing updates.
-
-## S3 provisioning client
-
-`images/mc/Dockerfile` builds the short-lived provisioning client at `RELEASE.2025-08-13T08-35-41Z`. The client image
-is used only by provisioning/administration Jobs and is not a long-running service.
-
-## Kubernetes client helper
-
-`images/kubectl/Dockerfile` combines the pinned Kubernetes `v1.36.8` `kubectl` binary with BusyBox `1.37.0`.
-This pin matches the platform's K3s 1.36 minor version and updates the Go toolchain and libraries flagged by Trivy.\nKubernetes' upstream image is intentionally shell-less, while the platform's short-lived onboarding Jobs use POSIX
-shell scripts to create application-scoped Secrets and provision database and bucket access. This helper is not
-used by application workloads.
-
-Before changing an image pin:
-
-1. Review upstream release/security notes and repository maintenance status.
-2. Build the `linux/arm64` image.
-3. Run the Gugum provisioning Jobs against an isolated Silo instance.
-4. Verify signed upload, stat, preview creation, download, deletion, quota, and backup/restore.
-5. Record the new source tag and why it is safe to adopt.
-
-## Helm chart publication
-
-Separate workflows publish the `home-platform` and `application` charts as private GHCR OCI packages at `ghcr.io/hehmde-lab/home-platform/charts/home-platform` and `ghcr.io/hehmde-lab/home-platform/charts/application`. Each runs for changes in its own chart directory on `main` and may be dispatched manually. Each uses a monotonically ordered `0.<run-number>.<attempt>` chart version and records the source commit in `appVersion`; CI validates and renders the chart, then checks package visibility. Publication does not deploy or upgrade the Pi.
-
-Private chart pulls require appropriate GHCR package-read authentication. Select a published version deliberately and verify the successful workflow and source SHA before an upgrade; publication can lag `main` if a workflow fails. The existing local-chart setup and deployment procedures remain available.
+Keep prior images available. Rolling Helm back to a mutable tag can still select a newer build. Check storage and schema compatibility before reverting a server image.

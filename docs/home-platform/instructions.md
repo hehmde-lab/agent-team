@@ -1,35 +1,15 @@
-# Project instructions
+# Home Platform project instructions
 
-## Orientation
+Before changing `home-platform`, read the [architecture](architecture.md), [Debian setup](runbooks/debian-bootstrap.md), [platform contract](../platform-contract.md), relevant [runbook](runbooks/) and the affected application's README through the [catalog](../applications.md).
 
-Before changing this platform, read:
+## Change rules
 
-1. [Platform architecture](architecture.md)
-2. [Raspberry Pi bootstrap and PC deployment](runbooks/raspberry-pi-bootstrap.md)
-3. The relevant application contract under `../`
-4. The relevant operational runbook under `runbooks/`
+- Keep host configuration, K3s, storage, shared PostgreSQL and Silo, ingress controllers, TLS administration, operator credentials, reusable charts, onboarding, monitoring and recovery procedures with the platform.
+- Keep setup, chart defaults and identity bootstrap application-independent. Use neutral examples and test fixtures. Applications own initial owner selection, Authentik registrations, groups, providers, policies and routes.
+- Each app maintains one non-secret infrastructure values file for its workloads, provisioning, routing and gateway configuration. It owns its schema migrations, object lifecycle and restricted credentials. Use network services and never mount platform data paths in application Pods.
+- Keep one writer per data directory and `Retain` on stateful volumes. Use the Silo API for all object operations. Require a verified backup before destructive storage or database changes.
+- Pin host, cluster, controller, database and object store versions. Record why a pin changes. See [image selection](images.md) for mutable chart defaults.
+- Keep provisioning idempotent and least-privileged. Never commit credentials, recovery keys, database dumps, object backups or kubeconfigs. Reference Secrets by name and key.
+- Check the [platform chart](platform-chart.md) and [application chart](application-chart.md) against affected values. Review the rendered resources and distinguish rendering from live verification of access controls.
 
-## Ownership rules
-
-- This workspace owns Raspberry Pi host configuration, K3s, shared PostgreSQL and Silo, persistent storage, ingress
-  routing and TLS, platform administrator credentials, generic onboarding, monitoring, and backup procedures.
-- Application repositories own their workloads, schema migrations, object lifecycle, restricted application
-  credentials, and manifests that provision their own database/account and bucket/policy/quota.
-  They consume platform services over Kubernetes networking and never mount platform data paths.
-- Application-specific onboarding, including selecting initial application owners and managing their configuration, belongs to the application. Platform setup may provide generic infrastructure but must not create or configure application-specific resources.
-- Keep shared platform charts, defaults, and identity bootstrap independent of any particular application. Application-specific Authentik applications, providers, groups, policies, routes, and their names belong in application-owned configuration; expose only generic integration mechanisms from the platform. Use neutral examples and test fixtures when validating shared infrastructure.
-- Each application maintains one infrastructure values file containing its workload, provisioning, routing, and gateway configuration; supply it to the application chart and keep secrets out of it.
-- Never commit real credentials, recovery keys, database dumps, object backups, or kubeconfig files.
-- Keep one PostgreSQL workload and one Silo workload attached to their respective data directories.
-- Do not manipulate Silo data files outside the Silo API.
-- Use `Retain` for stateful volumes and require a verified backup before destructive storage or database changes.
-- Pin host, cluster, controller, database, and object-store versions. Record why a pin changes.
-- Keep application provisioning idempotent and least-privileged.
-
-Update the shared `docs/home-platform/architecture.md` in agent-team whenever storage, security, tenancy, service endpoints, or platform ownership changes.
-
-## Shared agent skills
-
-Shared Hehmde Lab agents and skills are maintained in the `hehmde-lab/agent-team`
-repository, alongside this document. Read the relevant skill from `.agents/skills/` there when
-it is not automatically available. Shared skills supplement these platform instructions.
+Update platform architecture and affected guides whenever storage, security, tenancy, service endpoints or ownership change. Follow [team instructions](../../AGENTS.md). Read relevant [shared skills](../../.agents/skills/) directly if the environment does not discover them.
