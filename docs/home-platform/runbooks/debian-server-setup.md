@@ -16,7 +16,7 @@ Setup enables Authentik and its bootstrap Job through Helm, without enabling the
 
 On reruns, setup preserves an already initialized identity and its origin. Direct Helm users must set `identity.authentik.enabled=true`, `identity.authentik.bootstrap.automated=true`, and the exact `identity.authentik.baseUrl` on the Helm release; wait for the Jobs as well as workloads. See the chart's `AUTHORIZATION.md`. Do not enable the gateway until the documented security and integration checks have passed.
 
-After Authentik rolls out, setup prompts for an already provisioned, scoped non-superuser API token if `platform/platform-authentik-reconciler` is absent, and creates its `token` key without putting the token in command arguments. Establish the account permissions and cooperative outpost-writer rule described in the chart authorization guide first; the script checks Secret type and key presence, not token permissions. On a fresh installation, configure the account after Authentik starts and resume setup. Existing Secrets are not rotated or overwritten.
+The protected Authentik bootstrap Job creates a dedicated non-superuser reconciler account, narrowly scoped role and API token, storing the token in `platform/platform-authentik-reconciler`. It checks existing managed identity, permissions and Secret consistency on reruns; unexpected or foreign state stops for recovery rather than being silently replaced. Establish the cooperative outpost-writer rule described in the chart authorization guide. The non-expiring token requires deliberate rotation and recovery; setup does not overwrite it automatically.
 
 Display the generated initial `akadmin` password only in a private terminal:
 
