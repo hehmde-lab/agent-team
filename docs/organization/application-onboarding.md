@@ -135,19 +135,38 @@ Omitting `--chart-version` selects the latest published application chart
 for registration or deployment. The chart version and application images
 are selected independently.
 
-Use `--latest-release` when the latest successful publication on `main` is the
-one you reviewed. Install and authenticate the GitHub CLI on the server for
-the account running setup (root with `sudo`). Replace `owner/example-app`
-with the application repository. Setup downloads the values and image digests.
+Use `--latest-release` when the latest successful `publish-images.yml` run on
+`main` is the one you reviewed. Replace `owner/example-app` with the application
+repository. Setup uses the GitHub CLI (`gh`) to read the workflow artifact and
+the values at its source commit. The Helm login covers only the chart.
+
+On Debian 13, interactive setup with `sudo` offers to install a missing
+`gh` and sign in to GitHub. You can also prepare the account running setup
+in advance. The commands below use root because setup runs with `sudo`.
+Skip installation or login if already configured.
 
 ```bash
-sudo gh auth status
+sudo apt-get update
+sudo apt-get install --no-install-recommends gh
+sudo gh auth login --hostname github.com --git-protocol https --web
+```
+
+Complete the sign-in from a browser using the displayed device code.
+If prompted to authenticate Git, choose **No**. Setup only needs GitHub CLI access.
+The account needs read access to the app repository and its Actions artifacts.
+Without a credential store, `gh` can save a token in plain text. Protect the
+account's configuration directory. For unattended runs, prepare access
+before starting setup. Setup checks access to the publication workflow before
+pulling the chart. If no successful run exists, publish the application
+images on `main` and review the results before retrying.
+
+```bash
 sudo bash ./setup-application.sh register --app example-app \
   --chart-version "${CHART_VERSION:?set the reviewed chart version}" \
   --latest-release owner/example-app
 ```
 
-For local release inputs, copy the reviewed values and digest overrides to
+For local release inputs, skip GitHub CLI setup. Copy the reviewed values and digest overrides to
 the server and use `--values FILE --overrides FILE` in place of `--latest-release owner/example-app`.
 
 Expect successful credentials, PostgreSQL and Silo Jobs and all three Deployments
