@@ -1,5 +1,6 @@
 """Offline checks for deployment inputs. Never run the project scripts or a rollout."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -230,16 +231,33 @@ def contract(chart: str) -> None:
         raise ValueError("Invalid release name")
     flags = ("--namespace", name, "-f", str(DECLARATION))
     gateway = values.get("gateway", {})
+    routes = gateway.get("routes", {})
+    offline = ()
+    needs_origin = "paths" in routes
+    for component, spec in values.get("components", {}).items():
+        uses = spec.get("config", {}).get("uses", [])
+        if not isinstance(uses, list):
+            raise ValueError("config.uses must be a list")
+        needs_origin |= "gateway" in uses
+        if "bootstrap" in uses:
+            remaining = [service for service in uses if service != "bootstrap"]
+            offline += (
+                "--set-json",
+                f"components.{component}.config.uses={json.dumps(remaining)}",
+            )
+    if needs_origin and not gateway.get("origin"):
+        # Managed setup supplies the portal host. Never query a live cluster here.
+        flags += ("--set-string", "gateway.origin=https://portal.example.ts.net")
     register = gateway.get("registration", {}).get("enabled", False)
-    routes = gateway.get("routes", {}).get("enabled", False)
+    active = routes.get("enabled", False)
     reconcile = gateway.get("automaticReconciliation", False)
-    if routes and not gateway.get("policyConfigured"):
+    if active and not gateway.get("policyConfigured"):
         raise ValueError("Gateway activation requires a verified policy acknowledgment")
-    if (routes or reconcile) and not register:
+    if (active or reconcile) and not register:
         raise ValueError(
             "Gateway routes and automatic reconciliation require registration"
         )
-    if values.get("platformBootstrap", {}).get("enabled") or register:
+    if offline or values.get("platformBootstrap", {}).get("enabled") or register:
         _helm(
             "template",
             name,
@@ -255,12 +273,23 @@ def contract(chart: str) -> None:
         print(
             "Verified offline guard rejection. Live lookups and gateway activation excluded from workload render."
         )
-        flags += (
+        flags += offline + (
             "--set",
             "platformBootstrap.enabled=false,gateway.registration.enabled=false,gateway.routes.enabled=false,gateway.automaticReconciliation=false",
         )
     _helm("lint", chart, *flags)
     rendered = _helm("template", name, chart, *flags)
+    if "paths" in routes:
+        # Older charts silently ignore unknown route fields with activation off.
+        _helm(
+            "template",
+            name,
+            chart,
+            *flags,
+            "--set-json",
+            "gateway.routes.paths=[]",
+            reject=("gateway.routes.paths",),
+        )
     resources = {
         (r["kind"], r["metadata"]["name"], r["metadata"].get("namespace"))
         for r in yaml.safe_load_all(rendered)

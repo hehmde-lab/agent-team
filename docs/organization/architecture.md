@@ -26,7 +26,7 @@ The diagram shows the system after gateway activation. A fresh installation star
 
 ### How a request reaches an application
 
-1. Tailscale makes the HTTPS gateway reachable to permitted devices. Traefik selects a route by host and path.
+1. Tailscale makes the HTTPS gateway reachable to permitted devices. Traefik selects a component by host and the most specific [gateway path](platform-contract.md#gateway-routes). An app can expose multiple UIs and APIs on the same origin.
 2. The gateway removes client-supplied identity headers. Authentik checks the session. The app-specific forward-auth check enforces users-group membership on UI and API requests. The backend receives trusted identity information only through the protected path.
 3. The application decides what the user may do with the requested record. PostgreSQL stores structured data. Silo exposes an S3-compatible API for private objects.
 4. For a signed read, the backend authorizes the user and returns a short-lived URL. The browser requests the object through the gateway. The proxy preserves the signed request while removing the external path prefix. Silo checks the signature.

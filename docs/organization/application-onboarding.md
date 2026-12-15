@@ -9,83 +9,67 @@ create privileged provisioning Jobs and policies outside the app namespace.
 
 Adapt the [starter instructions](../../templates/AGENTS.md) for local rules, source locations and checks. The root `platform-values.yaml` declares platform participation. No enrollment entry, separate integration guide or change to shared agents is required. A declaration does not reserve resources or authorize installation. Review the actual target, namespace, names and capacity with the operator.
 
-This example uses the repository, release and namespace `example-app`. Substitute the target release, namespace and values throughout. Pass environment-specific non-secret overrides on each Helm invocation and keep one checked-in declaration.
-Its web UI and API listen on port 8080. Only the API needs PostgreSQL and
+This example uses the repository, release and namespace `example-app`. Substitute the target release, namespace and values throughout. Supply environment-specific non-secret overrides on each setup invocation and keep one checked-in declaration.
+Its web UI and API listen on port 8080. A reports UI listens on port 8081. Only the API needs PostgreSQL and
 Silo. Reserve a unique database, role, bucket and policy. Check available
 storage. If using the shared gateway, confirm registration capacity and reserve an unused application slug on the shared portal origin. See [managed application setup](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#deploy-a-protected-application) for the two-stage command.
 
-Start with the values below. Adapt the environment names, health checks,
-resource requests and origin. The example leaves registration and routes
-off so it can be rendered offline. Keep the application closed to untrusted
-traffic throughout setup.
+Start with the values below. Adjust probes, resource limits and service requests for your workloads. The chart defaults to one replica per component, Service port 80 and container port 8080. The release name supplies the app name. Keep registration enabled for protected applications so the chart checks platform guards and closes ingress before activation. Managed setup supplies the portal origin and controls reconciliation and route activation.
 
 ```yaml
-nameOverride: example-app
-imageRepositoryRoot: ghcr.io/hehmde-lab
 registryPullSecret: { enabled: true }
-componentDefaults:
-  replicas: 1
-  service: { port: 80, targetPort: 8080 }
-  readinessProbe:
-    httpGet: { path: /health, port: http }
-  resources:
-    requests: { cpu: 100m, memory: 128Mi }
+
 components:
   web:
-    image: { tag: latest }
+    probes: web
+    resources:
+      requests: { cpu: 25m, memory: 32Mi }
+      limits: { cpu: 100m, memory: 128Mi }
+  reports:
+    service: { targetPort: 8081 }
+    readinessProbe:
+      httpGet: { path: /reports, port: http }
+    resources:
+      requests: { cpu: 25m, memory: 32Mi }
+      limits: { cpu: 100m, memory: 128Mi }
   api:
-    image: { tag: latest }
-    envFrom:
-      - configMapRef: {}
-      - secretRef: { name: example-app-platform-secret }
-
-applicationConfig:
-  enabled: true
-  mediaBucketKey: S3_BUCKET
-  data:
-    POSTGRES_HOST: postgres.platform.svc.cluster.local
-    POSTGRES_PORT: "5432"
-    POSTGRES_DB: example_app
-    S3_ENDPOINT: http://silo.platform.svc.cluster.local:9000
-    MEDIA_PREFIX: /signed-media/example-app
-    PUBLIC_ORIGIN: https://platform-gateway.example.ts.net
+    config:
+      uses: [database, media, gateway]
+      env:
+        LOG_LEVEL: info
+    readinessProbe:
+      httpGet: { path: /health, port: http }
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 512Mi }
 
 infrastructure:
-  useNameConventions: true
-  database:
-    enabled: true
-    name: example_app
-    username: example_app_user
-    clientComponents: [api]
-  media:
-    enabled: true
-    quota: 10GB
-    clientComponents: [api]
+  database: { enabled: true, username: example_app_user }
+  media: { enabled: true, quota: 10GB }
 
 gateway:
-  originConfigKey: PUBLIC_ORIGIN
-  media: { prefixKey: MEDIA_PREFIX, endpointKey: S3_ENDPOINT }
-  registration: { enabled: false }
+  registration: { enabled: true }
   routes:
-    enabled: false
-    ui: { component: web }
-    api: { component: api }
+    paths:
+      - { path: /, component: web, type: ui }
+      - { path: /reports, component: reports, type: ui }
+      - { path: /api, component: api, type: api }
 ```
 
-The chart derives the bucket `example-app-media` and adds its name to the
-runtime ConfigMap. The API receives `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`,
-`SILO_ACCESS_KEY` and `SILO_SECRET_KEY` from the restricted Secret. The app
-runs its own migrations. For an internal app without media, omit the media
-settings, bucket key and gateway section. Database and media provisioning
-can be selected independently.
+The [gateway routes](platform-contract.md#gateway-routes) select a component by path. For example, `/example-app/reports/monthly` reaches the reports UI as `/reports/monthly`. Add an entry for each prefix you want to expose. Omit components that should stay off the gateway.
+
+Only the API receives the [standard variables](platform-contract.md#runtime-interface) and access to PostgreSQL and Silo. For `example-app`, the chart derives the database `example_app` and bucket `example-app-media`. Keep `infrastructure.database.name` explicit if an existing database has a different name. The app runs its own migrations. Add `bootstrap` only when the component needs the protected administrator identity.
 
 ## 2. Publish and review
 
-Place each Dockerfile in its component directory (`web/` and `api/` here).
+Place each Dockerfile in its component directory (`web/`, `reports/` and `api/` here).
+Set a numeric non-root `USER` in each runtime image. Check the built image with
+`docker image inspect --format '{{.Config.User}}' IMAGE` and test startup and
+required file writes with all capabilities dropped.
 Configure the [application image workflow](ci-cd.md), dispatch it on
 `main`, and verify the source commit, target architecture and scan reports.
-Before deployment, replace both example tags with `image.digest` values from
-the same `release.json`. Use the exact `sha256:…` strings for web and API.
+Before deployment, supply each component's `image.digest` from the same
+`release.json`. Use the exact `sha256:…` strings.
 
 From the app checkout, review the published private chart using a Helm login
 with package read access. Set `CHART_VERSION` to the reviewed chart version.
@@ -94,12 +78,14 @@ with package read access. Set `CHART_VERSION` to the reviewed chart version.
 chart=oci://ghcr.io/hehmde-lab/home-platform/charts/application
 helm show chart "$chart" --version "${CHART_VERSION:?select a chart version}"
 helm template example-app "$chart" --version "$CHART_VERSION" \
-  -n example-app -f platform-values.yaml
+  -n example-app -f platform-values.yaml \
+  --set gateway.registration.enabled=false \
+  --set-string gateway.origin=https://portal.example.ts.net
 ```
 
 Check images, Secret references, namespace selectors, quotas and Job
 permissions. The remaining steps require a live administrator connection.
-Registration and `platformBootstrap.enabled` depend on cluster lookups.
+Use these two overrides only for offline rendering. Registration and the `bootstrap` group require cluster lookups. For apps using bootstrap, `lab verify` checks the expected offline denial and excludes that group from the workload render.
 
 ## 3. Install with routes closed
 
@@ -114,21 +100,9 @@ These are first-install steps. For a running release, follow [routine updates](#
 2. Create the application namespace. Supply its own `ghcr-pull` and any
    application-specific Secrets through secure channels. Verify `platform/ghcr-pull`
    separately. Restrict direct workload access before startup. Verify the closed-stage ingress policy and check for additive allow rules.
-3. Set `gateway.registration.enabled` to true in the same file and keep
-   `gateway.routes.enabled` false. Use `gateway.automaticReconciliation`
-   only if the [platform reconciler](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md)
-   is enabled and verified. For a deliberately internal deployment, skip the
-   gateway steps and enforce application access separately.
+3. Verify the [platform reconciler](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md) and kubeconfig context. Use Home Platform's [application setup script](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#deploy-a-protected-application) in `register` mode with your reviewed release inputs. It enables registration and automatic reconciliation with routes closed. The script currently requires the reconciler and does not support internal-only setup.
 
-```bash
-kubectl config current-context
-helm install example-app "$chart" --version "$CHART_VERSION" \
-  -n example-app -f platform-values.yaml --wait --wait-for-jobs --timeout 15m
-kubectl -n platform get jobs
-kubectl -n example-app get deployments,services
-```
-
-Expect successful credentials, PostgreSQL and Silo Jobs and both Deployments
+Expect successful credentials, PostgreSQL and Silo Jobs and all three Deployments
 ready. Workloads can start alongside provisioning. On failure, check Job
 status, events and Secret key names. Preserve existing credentials and data.
 
@@ -136,21 +110,13 @@ status, events and Secret key names. Preserve existing credentials and data.
 
 1. Verify the imported registration, shared proxy provider, app-specific policy binding, group membership, nonmember denial, MFA and recovery access. Confirm the provisioned administrator UID. For an initial manual assignment use the [shared writer lock](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md).
 2. Install the [shared portal](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/tailscale-access.md#publish-the-shared-origin) with publication disabled and verify the configured HTTPS origin. For a fresh gateway, complete these manual checks before enabling the platform reconciler. A generated Secret alone does not enable it.
-3. Choose the appropriate verification path.
-   - **Automatic.** With the platform reconciler enabled, install or upgrade with `gateway.automaticReconciliation=true`, registration enabled and routes closed. Inspect the hook, policy, outpost and protected evidence. If the initial install already completed this closed automatic release, use its evidence.
-   - **Manual.** Set `gateway.acknowledgedBlueprintSha256` to the SHA-256 of the exact verified `application.yaml` bytes in the release-owned `platform-application-registration` ConfigMap or its numbered equivalent in `platform`.
-4. After operator approval, set `gateway.policyConfigured` and `gateway.routes.enabled` to true. Keep the chart version, origin, registration, image digests and other inputs unchanged. Automatic activation requires evidence from the immediately preceding revision.
-
-```bash
-helm upgrade example-app "$chart" --version "$CHART_VERSION" \
-  -n example-app -f platform-values.yaml --wait --wait-for-jobs --timeout 15m
-kubectl -n example-app get ingress,networkpolicies
-```
+3. Inspect the hook, policy, outpost and protected evidence for the closed revision. The setup script requires automatic verification.
+4. After operator approval, run the setup script in `activate` mode. Keep the chart version, origin, registration, image digests and other inputs unchanged. Activation requires evidence from the immediately preceding revision. Inspect application ingress and network policies.
 
 Verify isolation and then [publish the shared origin](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/tailscale-access.md#publish-the-shared-origin).
-Check login and logout, member access to `/example-app` and
-`/example-app/api`, nonmember denial and blocked direct access. Check a real
-database write and read, upload through the app, signed download through `/media`, and
+Check login and logout, member access to `/example-app`, `/example-app/reports`
+and `/example-app/api`, nonmember denial and blocked direct access. Check a real
+database write and read, upload through the app, signed download through `/signed-media/example-app`, and
 denial of unsigned object reads. Record release revisions, image digests
 and the [recovery procedure](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/backup-restore.md).
 

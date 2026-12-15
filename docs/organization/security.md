@@ -9,7 +9,7 @@ The shared gateway uses a Tailscale HTTPS endpoint, private Traefik routing and 
 | Boundary | Required check |
 | --- | --- |
 | Tailscale → Traefik | Permit only the intended proxy. Check that LAN clients, off-tailnet clients and unrelated Pods cannot bypass it. |
-| Traefik → application | Clear incoming identity headers before authentication. Admit the protected UI and API only through the approved gateway path. Test forged headers and direct access to workload Services. |
+| Traefik → application | Clear incoming identity headers before authentication. Verify each exposed path reaches only its intended component and port. Check nested prefixes, forged headers, components with no route and direct access to workload Services. |
 | Authentik → application | Verify the stable UID, allowed group, policy bindings and MFA. The application enforces roles and object-level permissions on the server. |
 | Browser → API | For cookie-based sessions enforce origin and CSRF checks on writes. Check that a denied API call yields an error instead of a login page. |
 | Browser → Silo | Treat each signed URL as a temporary credential. Keep the bucket private. Test valid, modified and expired URLs. |

@@ -8,13 +8,15 @@ For a Hehmde Lab application, use the repository-root `platform-values.yaml` as 
 
 This document defines shared responsibilities. Keep implementation and recovery procedures with the provider. The application owns its values, behavior and tests. Record exceptional constraints in its README only when needed. A standard application needs no separate integration document or registration in a list of projects.
 
+Use Home Platform's `scripts/setup-application.sh` as the entry point for application infrastructure setup and `scripts/setup-home-platform.sh` for platform infrastructure setup. The provider owns their operation and documentation; follow its recovery procedures when needed.
+
 ## Who owns a change?
 
 | Decision | Platform team and operator | Application team |
 | --- | --- | --- |
 | Host and storage | Prepare Debian, K3s, networking, storage, quotas and capacity | Request resources and monitor application growth |
 | Releases | Maintain shared charts and publishing workflows. Approve privileged changes | Build components, define probes, services and resource limits, choose compatible image digests |
-| PostgreSQL | Run the server, protect the administrator account and provision separate databases and roles | Choose database and role names, run schema migrations and own the records |
+| PostgreSQL | Run the server, protect the administrator account and provision separate databases and roles | Specify the role, confirm the database name, run schema migrations and own the records |
 | Silo | Operate S3 storage and provision private buckets, policies, accounts and quotas | Declare bucket needs, authorize access, generate keys and manage object lifecycle |
 | Identity | Operate Authentik, protect the administrator identity, manage membership and MFA | Define registration, group requirements, routes and application permissions |
 | Networking | Manage TLS, Tailscale, Traefik, admission rules and shared policies | Declare ports, allowed clients, public origin and path handling |
@@ -47,22 +49,59 @@ sequenceDiagram
 ```
 
 1. **Reserve names.** Check release and namespace, shared resource names, database role, bucket, hostname, routes and capacity. Names in `platform` must be unique across releases.
-2. **Choose services.** Database and media are independent. Each enabled service requires either `clientComponents` or `clientPodSelectors`. Allow only the clients that actually need the port.
-3. **Supply configuration.** Keep runtime variables aligned with provisioned names. Use ConfigMaps for endpoints and Secret references for credentials. The application chart's `platform.namespace` is a string. The platform chart uses `platform.namespace.name`.
+2. **Choose services.** Enable each required service in `infrastructure`. List its consumers through each component's `config.uses`. These selections drive both the environment and the service's ingress policy. Check that no other policy admits unintended clients.
+3. **Supply configuration.** Use the standard variables below. Keep extra non-secret settings with their component in `config.env` and reference application-specific credentials by Secret name and key. The application chart's `platform.namespace` is a string. The platform chart uses `platform.namespace.name`.
 4. **Wait for both sides.** Provisioning Jobs are ordinary revision-specific resources. Pods may start before provisioning finishes. Use `--wait --wait-for-jobs` and inspect Jobs in `platform` as well as the application rollout. A missing Secret can block Pods while a Job fails.
 5. **Activate private access separately.** When using the shared gateway, install registration with routes disabled. With automatic reconciliation, the Helm hook checks the imported policy and outpost assignment. A later upgrade checks protected evidence before activating routes. See [security](security.md).
 
+## Gateway routes
+
+Declare workloads under `components`. List the paths to expose under `gateway.routes.paths`. You can route to any number of components and leave others off the gateway. Each entry has three fields.
+
+| Field | Meaning |
+| --- | --- |
+| `path` | A unique path relative to the app prefix. Use `/` for the app root or a path such as `/api/orders`. Use letters, digits, `-` or `_` in each segment and omit trailing slashes. The most specific matching prefix wins. |
+| `component` | A key in `components`. The chart uses that component's Service and ports. |
+| `type` | `ui` allows interactive sign-in. `api` returns HTTP 401 for unauthenticated calls. Both enforce membership in `<app>-users`. |
+
+The gateway strips only the app prefix. For example, `/example-app/api/orders/42` reaches the component selected by `/api/orders` as `/api/orders/42`. A root route also receives requests that match no more specific path. Route types can repeat. A single UI or a single API needs just one entry.
+
+Choose distinct prefixes. Depending on Traefik's prefix matching settings, `/reports` can also match `/reports-old`. Use explicit nested paths when splitting requests across components.
+
+Authentik opens the root route if present, otherwise the first UI, otherwise the first API. API launches start an outpost session before returning to the chosen path. All paths share the application's group. Enforce finer permissions inside the component.
+
+When migrating, use an application chart that supports `paths`. Replace the old `ui`, `api` and `apiOnly` fields together. Preserve the existing paths and types to keep launch links stable. Remove any `gateway.media` block and request both `media` and `gateway` in the signing component's `config.uses` for signed media.
+
+For automatic reconciliation, upgrade the application chart first. Custom launch paths require the updated platform reconciler. After upgrading the reconciler, repeat registration with routes closed to refresh verification evidence even when the launch URL stays the same. See the [onboarding example](application-onboarding.md#1-prepare-the-application) and [upgrade order](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md#upgrading-the-gateway-reconciler).
+
 ## Runtime interface
 
-| Resource | Default | What the application consumes |
-| --- | --- | --- |
-| PostgreSQL | `postgres.platform.svc.cluster.local:5432` | Its database and `POSTGRES_USERNAME`, `POSTGRES_PASSWORD` |
-| Silo | `http://silo.platform.svc.cluster.local:9000` | Its private bucket and `SILO_ACCESS_KEY`, `SILO_SECRET_KEY` |
-| Restricted Secret | `<app>-platform-secret` with naming conventions | Only keys for requested services in the app namespace |
-| Runtime ConfigMap | `<app>-platform-contract` with `applicationConfig.enabled` | Application-defined environment keys |
-| Optional bootstrap | Immutable `platform-bootstrap` ConfigMap | `administratorSubject` from the protected platform configuration |
+Every application component image must declare a numeric non-root user in its final stage, for example `USER 10001:10001`. The application chart defaults to `runAsNonRoot: true` and leaves the UID to the image. Omit `securityContext` when the shared defaults suffice. Before upgrading a release that ran as root, verify its new image can start, serve requests and write temporary files under its own UID.
 
-Apps connect through Services and never mount platform data directories. The application maps Secret keys to its own variable names. An existing restricted Secret must match the declared username and include every required key. Provisioning stops on missing keys. Enabling another service later requires preparing its keys first.
+Under each component, declare the services it uses and any extra non-secret settings. Omit `config` when neither is needed. The chart derives service addresses from the platform namespace, service names and ports. Use the same variable names in every app, without an application prefix.
+
+```yaml
+config:
+  uses: [database, media, gateway]
+  env:
+    LOG_LEVEL: info
+```
+
+| `config.uses` | Variables supplied to this component | Source |
+| --- | --- | --- |
+| `database` | `POSTGRES_URL`, `POSTGRES_USERNAME`, `POSTGRES_PASSWORD` | `postgresql://postgres.platform.svc.cluster.local:5432/<database>` by default. Username and password come from the restricted Secret. JDBC clients prepend `jdbc:` to the URI. |
+| `media` | `SILO_ENDPOINT`, `SILO_BUCKET`, `SILO_ACCESS_KEY`, `SILO_SECRET_KEY` | The S3 endpoint defaults to `http://silo.platform.svc.cluster.local:9000` and the bucket to `<app>-media`. The two keys come from the restricted Secret. |
+| `gateway` | `PUBLIC_ORIGIN`, `LOGOUT_URL` | The portal HTTPS origin and that origin plus `/outpost.goauthentik.io/sign_out`. |
+| `media` and `gateway` on the same component | `MEDIA_PUBLIC_ENDPOINTS`, `MEDIA_PUBLIC_PATH_PREFIX` | With `gateway.routes.paths`, this combination enables signed reads through the separate `/signed-media/<app>` route. The gateway strips this prefix before forwarding to Silo. |
+| `bootstrap` | `BOOTSTRAP_OWNER_SUBJECT` | The verified `administratorSubject` key of the immutable `platform-bootstrap` ConfigMap. Requires a connected administrator installation. |
+
+With naming conventions enabled, the database defaults to the app name (`nameOverride` or the Helm release name) with hyphens replaced by underscores. For example, `example-app` uses `example_app`. Set `infrastructure.database.name` to override it. Provisioning and `POSTGRES_URL` use the same name. The database username remains required.
+
+Only request the groups a component needs. For example, serving static files requires no Silo keys. Keep these names out of `config.env`. Each credential is a reference to the same-named key in `<app>-platform-secret`. Never import this entire Secret into a component.
+
+Apps connect through Services and never mount platform data directories. An existing restricted Secret must match the declared username and include every required key. Provisioning stops on missing keys. Enabling another service later requires preparing its keys first.
+
+When migrating, use a matching chart and application image. Remove the old environment mappings, ConfigMap imports and per-service client lists as you move their consumers to `config.uses`. Check the rendered Secret references, selected Pods and endpoints before rollout. Keep explicit resource names wherever they differ from the chart defaults.
 
 ## Changing or removing a release
 

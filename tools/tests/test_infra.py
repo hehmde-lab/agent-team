@@ -153,6 +153,73 @@ metadata: {name: example-api, namespace: example}
             with self.assertRaisesRegex(ValueError, "Missing Deployment"):
                 infra.contract("chart")
 
+    def test_offline_render_only_excludes_guarded_bootstrap(self):
+        self.add(
+            "platform-values.yaml",
+            """components:
+  api:
+    config: {uses: [database, bootstrap, gateway]}
+  worker:
+    config: {uses: [bootstrap]}
+""",
+        )
+        rendered = "---\n".join(
+            f"kind: {kind}\nmetadata: {{name: example-{component}, namespace: example}}\n"
+            for component in ("api", "worker")
+            for kind in ("Deployment", "Service")
+        )
+        with (
+            contextlib.chdir(self.root),
+            patch("lab.infra._helm", side_effect=["", "", rendered, ""]) as helm,
+        ):
+            infra.contract("chart")
+        guard, lint, render, denial = helm.call_args_list
+        self.assertIn(
+            "platform bootstrap admission protection is unavailable",
+            guard.kwargs["reject"],
+        )
+        self.assertNotIn("--set-json", guard.args)
+        for call in (lint, render, denial):
+            self.assertIn(
+                'components.api.config.uses=["database", "gateway"]', call.args
+            )
+            self.assertIn("components.worker.config.uses=[]", call.args)
+            self.assertIn("gateway.origin=https://portal.example.ts.net", call.args)
+
+    def test_offline_check_detects_charts_that_ignore_route_lists(self):
+        self.add(
+            "platform-values.yaml",
+            """components: {reports: {}}
+gateway:
+  registration: {enabled: true}
+  routes:
+    paths:
+      - {path: /reports, component: reports, type: ui}
+""",
+        )
+        rendered = """kind: Deployment
+metadata: {name: example-reports, namespace: example}
+---
+kind: Service
+metadata: {name: example-reports, namespace: example}
+"""
+
+        def legacy_chart(args, **kwargs):
+            if "platformBootstrap.administratorSubject=invalid" in args:
+                error = "platform administrator subject must come from platform configuration"
+            elif any("gateway.registration.enabled=false" in arg for arg in args):
+                return subprocess.CompletedProcess(args, 0, rendered, "")
+            else:
+                error = "application registration requires an installed platform registration guard"
+            return subprocess.CompletedProcess(args, 1, "", error)
+
+        with (
+            contextlib.chdir(self.root),
+            patch("lab.infra.subprocess.run", side_effect=legacy_chart),
+            self.assertRaisesRegex(ValueError, "gateway.routes.paths"),
+        ):
+            infra.contract("chart")
+
     def test_arbitrary_helm_failure_is_not_a_verified_rejection(self):
         result = subprocess.CompletedProcess(
             [], 1, "private output", "unexpected error"

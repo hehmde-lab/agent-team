@@ -16,11 +16,13 @@ Both image workflows currently build **linux/arm64**. Check image compatibility 
 
 1. In the application repository, pin the reusable workflow to a reviewed Home Platform commit. Allow the caller to use that workflow and grant its `GITHUB_TOKEN` source read and package write permissions. Check Actions access on existing packages, including the release package.
 2. Define `components` in `platform-values.yaml`. The workflow builds each component from `./<component>/Dockerfile` with context `./<component>`. Override `build.context` and `build.dockerfile` independently relative to the repository root. Both must stay inside the checkout. Set `build.enabled: false` to skip a prebuilt component.
-3. Supply explicit image repositories or derive them with `imageRepositoryRoot` and `nameOverride`. Every built destination must match `ghcr.io/hehmde-lab/<caller-repository>/<component>`. The name `release` is reserved.
+3. Use the repository name as the Helm release name. The workflow derives `ghcr.io/hehmde-lab/<caller-repository>/<component>` from the caller. Explicit image settings must resolve to that same destination. Before dropping `imageRepositoryRoot` and `nameOverride`, update older workflow pins that require them. The name `release` is reserved.
 4. Dispatch the caller on `main`. The workflow checks out one exact source SHA and builds components in parallel. Application caches are scoped by repository, component and UTC week. The platform tools rebuild without layer caching.
 5. Review all build jobs, the source SHA and scan results. Download `release-manifest` from the successful run. It contains the schema version, source repository and SHA, release ID and component repositories and digests. Actions retains it for 90 days. The workflow also publishes `/release.json` in `ghcr.io/hehmde-lab/<caller-repository>/release:run-<run-id>-<attempt>`.
 
 ### What a successful scan means
+
+The application workflow checks the Linux ARM64 candidate by digest before recording it in a release. The image must specify a positive numeric UID, optionally followed by a numeric GID (for example `101` or `10001:10001`). A missing user, `root`, UID zero or a username alone blocks promotion. Existing callers must pin a workflow revision that includes this check. For prebuilt components skipped by the workflow, verify the [runtime requirements](platform-contract.md#runtime-interface) before deployment.
 
 Both workflows push candidates before Trivy scans their digests. **HIGH and CRITICAL findings are reported and do not automatically fail the job.** Review the JSON reports, retained for 30 days. A failed scanner or missing report blocks the affected promotion. Check upstream images separately.
 
