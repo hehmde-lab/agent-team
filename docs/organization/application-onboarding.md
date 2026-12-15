@@ -93,19 +93,17 @@ These are first-install steps. For a running release, follow [routine updates](#
 
 ### Copy setup files to the server
 
-On your workstation, open the trusted Home Platform checkout at the source
-commit shown in the reviewed chart's `appVersion`.
-Copy the **entire `scripts/` directory** to the server. Both setup scripts load helpers from
-that directory. Application setup also reads `../helm/application`, so copy
-the complete application chart from the same revision alongside it.
+From a trusted, up-to-date Home Platform checkout on your workstation, copy
+only the **complete `scripts/` directory** to the server. Both setup scripts
+load helpers from that directory and fetch their private Helm charts from
+GHCR. No chart files or Git checkout are needed on the server.
 
 Replace `operator@server` with the administrator's SSH destination. Use a
 fresh directory for each revision to avoid mixing old and new files.
 
 ```bash
-ssh operator@server 'mkdir -m 700 home-platform-setup && mkdir home-platform-setup/helm'
+ssh operator@server 'mkdir -m 700 home-platform-setup'
 scp -r scripts operator@server:home-platform-setup/
-scp -r helm/application operator@server:home-platform-setup/helm/
 ssh operator@server
 ```
 
@@ -120,11 +118,22 @@ and run `sudo bash ./setup-home-platform.sh` here at the installation step.
 By default this isolates Traefik and publishes the gateway to the tailnet.
 Skip platform installation when onboarding another app to a ready platform.
 
+Application setup reuses the server account's Helm login to GHCR. With
+`sudo`, this is the login used by platform setup. If the chart cannot be
+downloaded, interactive setup prompts for a GitHub username and a classic
+token with `read:packages` and access to the private application chart.
+Keep chart access separate from application image pull credentials.
+
 ### Register the application
 
 1. Verify the [managed gateway](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/tailscale-access.md#managed-setup), portal origin, [platform reconciler](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md) and kubeconfig context. Confirm the admission policy and binding fail closed and the worker mounts the protected registration slot.
 2. Supply any application-specific Secrets through secure channels. With `registryPullSecret.enabled`, setup reuses the app's `ghcr-pull` or prompts for separate read credentials. Verify `platform/ghcr-pull` separately. Restrict direct workload access before startup. Verify the closed-stage ingress policy and check for additive allow rules.
 3. From the server's `~/home-platform-setup/scripts` directory, run [application setup](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#deploy-a-protected-application) in `register` mode. This enables automatic reconciliation with routes closed.
+
+Set `CHART_VERSION` **on the server** to the version you reviewed in step 2.
+Omitting `--chart-version` selects the latest published application chart
+for registration or deployment. The chart version and application images
+are selected independently.
 
 Use `--latest-release` when the latest successful publication on `main` is the
 one you reviewed. Install and authenticate the GitHub CLI on the server for
@@ -133,7 +142,9 @@ with the application repository. Setup downloads the values and image digests.
 
 ```bash
 sudo gh auth status
-sudo bash ./setup-application.sh register --app example-app --latest-release owner/example-app
+sudo bash ./setup-application.sh register --app example-app \
+  --chart-version "${CHART_VERSION:?set the reviewed chart version}" \
+  --latest-release owner/example-app
 ```
 
 For local release inputs, copy the reviewed values and digest overrides to
@@ -147,11 +158,15 @@ status, events and Secret key names. Preserve existing credentials and data.
 
 1. Verify the imported registration, shared proxy provider, app-specific policy binding, group membership, nonmember denial, MFA and recovery access. Confirm the provisioned administrator UID. For an initial manual assignment use the [shared writer lock](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md).
 2. Inspect the hook, policy, outpost and protected evidence for the closed revision. The setup script requires automatic verification.
-3. After operator approval, activate from the same server directory. Keep the copied scripts and chart unchanged. Activation reuses the registered inputs and requires evidence from the immediately preceding revision.
+3. After operator approval, activate from the same server directory. Setup pulls the registered chart version from GHCR and checks its source commit against the installed release. Activation reuses the registered inputs and requires evidence from the immediately preceding revision.
 
 ```bash
 sudo bash ./setup-application.sh activate --app example-app
 ```
+
+If a closed registration used the former local chart, repeat registration
+with a published chart and the reviewed inputs before activating. The local
+chart lacks the published source commit needed to verify activation.
 
 Inspect application ingress and network policies. Verify isolation and, if publication was deferred, [publish the shared origin](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/tailscale-access.md#publish-the-shared-origin).
 Check login and logout, member access to `/example-app`, `/example-app/reports`
