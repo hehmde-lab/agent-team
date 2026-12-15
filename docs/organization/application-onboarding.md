@@ -150,22 +150,17 @@ Use `--latest-release` when the latest successful `publish-images.yml` run on
 repository. Setup uses the GitHub CLI (`gh`) to read the workflow artifact and
 the values at its source commit. The Helm login covers only the chart.
 
-Application setup checks workflow access and can prompt you to sign in.
-It never installs packages. To sign in ahead of time, use the same account
-as setup (root with `sudo`). Skip this step if it already has access.
+Setup checks workflow access using the current account's GitHub CLI
+credentials (root with `sudo`) before pulling the chart. If the lookup fails,
+check the repository name and connectivity. At the hidden prompt, enter a
+fine-grained GitHub personal access token limited to the application repository
+with **Actions** and **Contents** set to **Read-only**. Setup uses the token
+for this run only. It does not open a browser or save the token.
 
-```bash
-sudo gh auth login --hostname github.com --git-protocol https --web
-```
-
-Complete the sign-in from a browser using the displayed device code.
-If prompted to authenticate Git, choose **No**. Setup only needs GitHub CLI access.
-The account needs read access to the app repository and its Actions artifacts.
-Without a credential store, `gh` can save a token in plain text. Protect the
-account's configuration directory. For unattended runs, prepare access
-before starting setup. Setup checks access to the publication workflow before
-pulling the chart. If no successful run exists, publish the application
-images on `main` and review the results before retrying.
+For unattended runs, prepare access for the setup account or supply `GH_TOKEN`
+through a secret manager. If `GH_TOKEN` or `GITHUB_TOKEN` is already set and
+access fails, setup stops without prompting. If no successful run exists,
+publish the application images on `main` and review the results before retrying.
 
 ```bash
 sudo bash ./setup-application.sh register --app example-app \
@@ -173,7 +168,7 @@ sudo bash ./setup-application.sh register --app example-app \
   --latest-release owner/example-app
 ```
 
-For local release inputs, skip GitHub sign-in. Copy the reviewed values and digest overrides to
+For local release inputs, skip the repository token. Copy the reviewed values and digest overrides to
 the server and use `--values FILE --overrides FILE` in place of `--latest-release owner/example-app`.
 
 Expect successful credentials, PostgreSQL and Silo Jobs and all three Deployments
