@@ -12,7 +12,7 @@ Adapt the [starter instructions](../../templates/AGENTS.md) for local rules, sou
 This example uses the repository, release and namespace `example-app`. Substitute the target release, namespace and values throughout. Supply environment-specific non-secret overrides on each setup invocation and keep one checked-in declaration.
 Its web UI and API listen on port 8080. A reports UI listens on port 8081. Only the API needs PostgreSQL and
 Silo. Reserve a unique database, role, bucket and policy. Check available
-storage. If using the shared gateway, confirm registration capacity and reserve an unused application slug on the shared portal origin. See [managed application setup](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#deploy-a-protected-application) for the two-stage command.
+storage. If using the shared gateway, confirm registration capacity and reserve a unique application slug and public base path on the shared portal origin. See [managed application setup](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#deploy-a-protected-application) for the two-stage command.
 
 Start with the values below. Adjust probes, resource limits and service requests for your workloads. The chart defaults to one replica per component, Service port 80 and container port 8080. The release name supplies the app name. Keep registration enabled for protected applications so the chart checks platform guards and closes ingress before activation. Managed setup supplies the portal origin and controls reconciliation and route activation.
 
@@ -50,13 +50,12 @@ infrastructure:
 gateway:
   registration: { enabled: true }
   routes:
-    paths:
-      - { path: /, component: web, type: ui }
-      - { path: /reports, component: reports, type: ui }
-      - { path: /api, component: api, type: api }
+    - { path: /, component: web, type: ui }
+    - { path: /reports, component: reports, type: ui }
+    - { path: /api, component: api, type: api }
 ```
 
-The [gateway routes](platform-contract.md#gateway-routes) select a component by path. For example, `/example-app/reports/monthly` reaches the reports UI as `/reports/monthly`. Add an entry for each prefix you want to expose. Omit components that should stay off the gateway.
+The [gateway routes](platform-contract.md#gateway-routes) share the default base path `/example-app`. For example, `/example-app/reports/monthly` reaches the reports UI as `/reports/monthly`. To change the public prefix for all routes, set `gateway.basePath` once. Omit components that should stay off the gateway.
 
 Only the API receives the [standard variables](platform-contract.md#runtime-interface) and access to PostgreSQL and Silo. For `example-app`, the chart derives the database `example_app` and bucket `example-app-media`. Keep `infrastructure.database.name` explicit if an existing database has a different name. The app runs its own migrations. Add `bootstrap` only when the component needs the protected administrator identity.
 
@@ -197,5 +196,9 @@ denial of unsigned object reads. Record release revisions, image digests
 and the [recovery procedure](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/backup-restore.md).
 
 ## Routine updates
+
+For the first switch to the route list, follow the [gateway upgrade order](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md#upgrading-the-gateway-reconciler). Use a publication containing the updated application values or provide the reviewed files explicitly. A previous release manifest still selects the values at its own commit.
+
+When changing the public address, keep the slug and release unchanged. Schedule downtime and register the updated inputs with `--allow-route-downtime`. Check the new launch URL, group binding and outpost before activation. Verify the old address no longer serves the application and update bookmarks and clients. Coordinate gateway changes one application at a time.
 
 With unchanged registration and valid evidence, keep routes in their intended state. Repeating first registration closes active routes. Apply a reviewed chart version and the matching component digests from one release, with the approved non-secret environment inputs. Verify the new revision, Jobs, workload images and application checks. A changed blueprint or evidence format can require a staged transition and downtime. A failed hook can leave prior routes active. If access checks fail, withdraw exposure, preserve guards and follow [gateway recovery](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md).

@@ -186,15 +186,15 @@ metadata: {name: example-api, namespace: example}
             self.assertIn("components.worker.config.uses=[]", call.args)
             self.assertIn("gateway.origin=https://portal.example.ts.net", call.args)
 
-    def test_offline_check_detects_charts_that_ignore_route_lists(self):
+    def test_offline_check_detects_charts_that_ignore_base_paths(self):
         self.add(
             "platform-values.yaml",
             """components: {reports: {}}
 gateway:
   registration: {enabled: true}
+  basePath: /reports
   routes:
-    paths:
-      - {path: /reports, component: reports, type: ui}
+    - {component: reports, type: ui}
 """,
         )
         rendered = """kind: Deployment
@@ -216,9 +216,32 @@ metadata: {name: example-reports, namespace: example}
         with (
             contextlib.chdir(self.root),
             patch("lab.infra.subprocess.run", side_effect=legacy_chart),
-            self.assertRaisesRegex(ValueError, "gateway.routes.paths"),
+            self.assertRaisesRegex(ValueError, "gateway.basePath"),
         ):
             infra.contract("chart")
+
+    def test_old_gateway_route_map_is_rejected_before_rendering(self):
+        self.add("platform-values.yaml", "gateway: {routes: {paths: []}}")
+        with (
+            contextlib.chdir(self.root),
+            patch("lab.infra._helm", return_value="") as helm,
+        ):
+            with self.assertRaisesRegex(ValueError, "gateway.routes must be a list"):
+                infra.contract("chart")
+            helm.assert_not_called()
+
+    def test_activation_needs_policy_before_offline_overrides(self):
+        self.add(
+            "platform-values.yaml",
+            "gateway: {registration: {enabled: true}, routesEnabled: true}",
+        )
+        with (
+            contextlib.chdir(self.root),
+            patch("lab.infra._helm", return_value="") as helm,
+        ):
+            with self.assertRaisesRegex(ValueError, "verified policy"):
+                infra.contract("chart")
+            helm.assert_not_called()
 
     def test_arbitrary_helm_failure_is_not_a_verified_rejection(self):
         result = subprocess.CompletedProcess(

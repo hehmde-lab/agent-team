@@ -56,23 +56,30 @@ sequenceDiagram
 
 ## Gateway routes
 
-Declare workloads under `components`. List the paths to expose under `gateway.routes.paths`. You can route to any number of components and leave others off the gateway. Each entry has three fields.
+Keep the application slug stable. It identifies the Authentik application, its groups and the signed media path. The public base path defaults to `/<slug>`. To choose another address, set `gateway.basePath` once for the whole application. Use one unique segment starting with `/`, with up to 48 lowercase letters or digits separated by single hyphens. Reserve platform paths for the platform.
+
+List the exposed components under `gateway.routes`. For example, an API can serve `/api` internally while clients use `/reports`.
+
+```yaml
+gateway:
+  registration: { enabled: true }
+  basePath: /reports
+  routes:
+    - { component: api, type: api, targetPath: /api }
+```
 
 | Field | Meaning |
 | --- | --- |
-| `path` | A unique path relative to the app prefix. Use `/` for the app root or a path such as `/api/orders`. Use letters, digits, `-` or `_` in each segment and omit trailing slashes. The most specific matching prefix wins. |
+| `path` | Unique prefix relative to the base path. Defaults to `/` for a single route. Specify every path when declaring multiple routes. |
+| `targetPath` | Prefix sent to the component. Defaults to `path`. The remaining path follows this prefix. |
 | `component` | A key in `components`. The chart uses that component's Service and ports. |
 | `type` | `ui` allows interactive sign-in. `api` returns HTTP 401 for unauthenticated calls. Both enforce membership in `<app>-users`. |
 
-The gateway strips only the app prefix. For example, `/example-app/api/orders/42` reaches the component selected by `/api/orders` as `/api/orders/42`. A root route also receives requests that match no more specific path. Route types can repeat. A single UI or a single API needs just one entry.
-
-Choose distinct prefixes. Depending on Traefik's prefix matching settings, `/reports` can also match `/reports-old`. Use explicit nested paths when splitting requests across components.
+Use `/` or slash-separated segments of letters, digits, `-` or `_` for route and target paths. Omit trailing slashes except for `/`. The most specific matching prefix wins. In the example, `/reports/monthly` reaches the API as `/api/monthly`. A root route receives requests that match no more specific path. Check frontend asset URLs, links and redirects when changing a public base path.
 
 Authentik opens the root route if present, otherwise the first UI, otherwise the first API. API launches start an outpost session before returning to the chosen path. All paths share the application's group. Enforce finer permissions inside the component.
 
-When migrating, use an application chart that supports `paths`. Replace the old `ui`, `api` and `apiOnly` fields together. Preserve the existing paths and types to keep launch links stable. Remove any `gateway.media` block and request both `media` and `gateway` in the signing component's `config.uses` for signed media.
-
-For automatic reconciliation, upgrade the application chart first. Custom launch paths require the updated platform reconciler. After upgrading the reconciler, repeat registration with routes closed to refresh verification evidence even when the launch URL stays the same. See the [onboarding example](application-onboarding.md#1-prepare-the-application) and [upgrade order](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md#upgrading-the-gateway-reconciler).
+Replace the previous `gateway.routes` map with the list. Leave `gateway.routesEnabled` to the setup script. Upgrade the platform reconciler before registering the new chart. Repeat registration with routes closed to refresh verification evidence even when the launch URL stays the same. See the [onboarding example](application-onboarding.md#1-prepare-the-application) and [upgrade order](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md#upgrading-the-gateway-reconciler).
 
 ## Runtime interface
 
@@ -92,7 +99,7 @@ config:
 | `database` | `POSTGRES_URL`, `POSTGRES_USERNAME`, `POSTGRES_PASSWORD` | `postgresql://postgres.platform.svc.cluster.local:5432/<database>` by default. Username and password come from the restricted Secret. JDBC clients prepend `jdbc:` to the URI. |
 | `media` | `SILO_ENDPOINT`, `SILO_BUCKET`, `SILO_ACCESS_KEY`, `SILO_SECRET_KEY` | The S3 endpoint defaults to `http://silo.platform.svc.cluster.local:9000` and the bucket to `<app>-media`. The two keys come from the restricted Secret. |
 | `gateway` | `PUBLIC_ORIGIN`, `LOGOUT_URL` | The portal HTTPS origin and that origin plus `/outpost.goauthentik.io/sign_out`. |
-| `media` and `gateway` on the same component | `MEDIA_PUBLIC_ENDPOINTS`, `MEDIA_PUBLIC_PATH_PREFIX` | With `gateway.routes.paths`, this combination enables signed reads through the separate `/signed-media/<app>` route. The gateway strips this prefix before forwarding to Silo. |
+| `media` and `gateway` on the same component | `MEDIA_PUBLIC_ENDPOINTS`, `MEDIA_PUBLIC_PATH_PREFIX` | This combination enables signed reads through the separate `/signed-media/<app>` route. The gateway strips this prefix before forwarding to Silo. |
 | `bootstrap` | `BOOTSTRAP_OWNER_SUBJECT` | The verified `administratorSubject` key of the immutable `platform-bootstrap` ConfigMap. Requires a connected administrator installation. |
 
 With naming conventions enabled, the database defaults to the app name (`nameOverride` or the Helm release name) with hyphens replaced by underscores. For example, `example-app` uses `example_app`. Set `infrastructure.database.name` to override it. Provisioning and `POSTGRES_URL` use the same name. The database username remains required.

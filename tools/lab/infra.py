@@ -231,9 +231,11 @@ def contract(chart: str) -> None:
         raise ValueError("Invalid release name")
     flags = ("--namespace", name, "-f", str(DECLARATION))
     gateway = values.get("gateway", {})
-    routes = gateway.get("routes", {})
+    routes = gateway.get("routes", [])
+    if not isinstance(routes, list):
+        raise ValueError("gateway.routes must be a list")
     offline = ()
-    needs_origin = "paths" in routes
+    needs_origin = bool(routes)
     for component, spec in values.get("components", {}).items():
         uses = spec.get("config", {}).get("uses", [])
         if not isinstance(uses, list):
@@ -249,7 +251,7 @@ def contract(chart: str) -> None:
         # Managed setup supplies the portal host. Never query a live cluster here.
         flags += ("--set-string", "gateway.origin=https://portal.example.ts.net")
     register = gateway.get("registration", {}).get("enabled", False)
-    active = routes.get("enabled", False)
+    active = gateway.get("routesEnabled", False)
     reconcile = gateway.get("automaticReconciliation", False)
     if active and not gateway.get("policyConfigured"):
         raise ValueError("Gateway activation requires a verified policy acknowledgment")
@@ -275,20 +277,20 @@ def contract(chart: str) -> None:
         )
         flags += offline + (
             "--set",
-            "platformBootstrap.enabled=false,gateway.registration.enabled=false,gateway.routes.enabled=false,gateway.automaticReconciliation=false",
+            "platformBootstrap.enabled=false,gateway.registration.enabled=false,gateway.routesEnabled=false,gateway.automaticReconciliation=false",
         )
     _helm("lint", chart, *flags)
     rendered = _helm("template", name, chart, *flags)
-    if "paths" in routes:
-        # Older charts silently ignore unknown route fields with activation off.
+    if routes:
+        # A provider ignoring basePath could expose the wrong public URL.
         _helm(
             "template",
             name,
             chart,
             *flags,
-            "--set-json",
-            "gateway.routes.paths=[]",
-            reject=("gateway.routes.paths",),
+            "--set-string",
+            "gateway.basePath=../invalid",
+            reject=("gateway.basePath",),
         )
     resources = {
         (r["kind"], r["metadata"]["name"], r["metadata"].get("namespace"))
