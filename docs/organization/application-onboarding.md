@@ -91,16 +91,53 @@ Use these two overrides only for offline rendering. Registration and the `bootst
 
 These are first-install steps. For a running release, follow [routine updates](#routine-updates). Review [ownership migration](platform-contract.md#changing-or-removing-a-release) before moving any existing resources. If the application uses bootstrap, independently match the protected administrator UID to the intended owner.
 
-1. Verify [platform readiness](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/debian-bootstrap.md) and
-   [stage gateway isolation](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/tailscale-access.md). Enable
-   `identity.authentik.applicationRegistrationGuardEnabled` on the platform.
-   Verify the admission policy and binding fail closed before enabling
-   `identity.authentik.applicationRegistrationSlotEnabled` in a second
-   upgrade. Confirm the updated worker mounts the protected slot.
-2. Create the application namespace. Supply its own `ghcr-pull` and any
-   application-specific Secrets through secure channels. Verify `platform/ghcr-pull`
-   separately. Restrict direct workload access before startup. Verify the closed-stage ingress policy and check for additive allow rules.
-3. Verify the [platform reconciler](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md) and kubeconfig context. Use Home Platform's [application setup script](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#deploy-a-protected-application) in `register` mode with your reviewed release inputs. It enables registration and automatic reconciliation with routes closed. The script currently requires the reconciler and does not support internal-only setup.
+### Copy setup files to the server
+
+On your workstation, open the trusted Home Platform checkout at the source
+commit shown in the reviewed chart's `appVersion`.
+Copy the **entire `scripts/` directory** to the server. Both setup scripts load helpers from
+that directory. Application setup also reads `../helm/application`, so copy
+the complete application chart from the same revision alongside it.
+
+Replace `operator@server` with the administrator's SSH destination. Use a
+fresh directory for each revision to avoid mixing old and new files.
+
+```bash
+ssh operator@server 'mkdir -m 700 home-platform-setup && mkdir home-platform-setup/helm'
+scp -r scripts operator@server:home-platform-setup/
+scp -r helm/application operator@server:home-platform-setup/helm/
+ssh operator@server
+```
+
+Run both setup scripts **on the server**, from the copied directory.
+
+```bash
+cd ~/home-platform-setup/scripts
+```
+
+For a fresh server, follow [Debian setup](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/debian-bootstrap.md)
+and run `sudo bash ./setup-home-platform.sh` here at the installation step.
+By default this isolates Traefik and publishes the gateway to the tailnet.
+Skip platform installation when onboarding another app to a ready platform.
+
+### Register the application
+
+1. Verify the [managed gateway](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/tailscale-access.md#managed-setup), portal origin, [platform reconciler](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md) and kubeconfig context. Confirm the admission policy and binding fail closed and the worker mounts the protected registration slot.
+2. Supply any application-specific Secrets through secure channels. With `registryPullSecret.enabled`, setup reuses the app's `ghcr-pull` or prompts for separate read credentials. Verify `platform/ghcr-pull` separately. Restrict direct workload access before startup. Verify the closed-stage ingress policy and check for additive allow rules.
+3. From the server's `~/home-platform-setup/scripts` directory, run [application setup](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#deploy-a-protected-application) in `register` mode. This enables automatic reconciliation with routes closed.
+
+Use `--latest-release` when the latest successful publication on `main` is the
+one you reviewed. Install and authenticate the GitHub CLI on the server for
+the account running setup (root with `sudo`). Replace `owner/example-app`
+with the application repository. Setup downloads the values and image digests.
+
+```bash
+sudo gh auth status
+sudo bash ./setup-application.sh register --app example-app --latest-release owner/example-app
+```
+
+For local release inputs, copy the reviewed values and digest overrides to
+the server and use `--values FILE --overrides FILE` in place of `--latest-release owner/example-app`.
 
 Expect successful credentials, PostgreSQL and Silo Jobs and all three Deployments
 ready. Workloads can start alongside provisioning. On failure, check Job
@@ -109,11 +146,14 @@ status, events and Secret key names. Preserve existing credentials and data.
 ## 4. Activate and verify the shared gateway
 
 1. Verify the imported registration, shared proxy provider, app-specific policy binding, group membership, nonmember denial, MFA and recovery access. Confirm the provisioned administrator UID. For an initial manual assignment use the [shared writer lock](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md).
-2. Install the [shared portal](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/tailscale-access.md#publish-the-shared-origin) with publication disabled and verify the configured HTTPS origin. For a fresh gateway, complete these manual checks before enabling the platform reconciler. A generated Secret alone does not enable it.
-3. Inspect the hook, policy, outpost and protected evidence for the closed revision. The setup script requires automatic verification.
-4. After operator approval, run the setup script in `activate` mode. Keep the chart version, origin, registration, image digests and other inputs unchanged. Activation requires evidence from the immediately preceding revision. Inspect application ingress and network policies.
+2. Inspect the hook, policy, outpost and protected evidence for the closed revision. The setup script requires automatic verification.
+3. After operator approval, activate from the same server directory. Keep the copied scripts and chart unchanged. Activation reuses the registered inputs and requires evidence from the immediately preceding revision.
 
-Verify isolation and then [publish the shared origin](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/tailscale-access.md#publish-the-shared-origin).
+```bash
+sudo bash ./setup-application.sh activate --app example-app
+```
+
+Inspect application ingress and network policies. Verify isolation and, if publication was deferred, [publish the shared origin](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/tailscale-access.md#publish-the-shared-origin).
 Check login and logout, member access to `/example-app`, `/example-app/reports`
 and `/example-app/api`, nonmember denial and blocked direct access. Check a real
 database write and read, upload through the app, signed download through `/signed-media/example-app`, and
