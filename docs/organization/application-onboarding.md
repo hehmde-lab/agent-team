@@ -115,8 +115,18 @@ cd ~/home-platform-setup/scripts
 
 For a fresh server, follow [Debian setup](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/debian-bootstrap.md)
 and run `sudo bash ./setup-home-platform.sh` here at the installation step.
-By default this isolates Traefik and publishes the gateway to the tailnet.
+Platform setup calls `init-server.sh` to install host tools, including the
+GitHub CLI (`gh`). By default, platform setup also isolates Traefik and
+publishes the gateway to the tailnet.
+
 Skip platform installation when onboarding another app to a ready platform.
+If an existing managed Debian 13 server lacks `gh`, run the updated
+initializer once from the copied directory. It checks the existing K3s
+installation and installs missing packages without upgrading the Helm release.
+
+```bash
+sudo bash ./init-server.sh
+```
 
 Application setup reuses the server account's Helm login to GHCR. With
 `sudo`, this is the login used by platform setup. If the chart cannot be
@@ -140,14 +150,11 @@ Use `--latest-release` when the latest successful `publish-images.yml` run on
 repository. Setup uses the GitHub CLI (`gh`) to read the workflow artifact and
 the values at its source commit. The Helm login covers only the chart.
 
-On Debian 13, interactive setup with `sudo` offers to install a missing
-`gh` and sign in to GitHub. You can also prepare the account running setup
-in advance. The commands below use root because setup runs with `sudo`.
-Skip installation or login if already configured.
+Application setup checks workflow access and can prompt you to sign in.
+It never installs packages. To sign in ahead of time, use the same account
+as setup (root with `sudo`). Skip this step if it already has access.
 
 ```bash
-sudo apt-get update
-sudo apt-get install --no-install-recommends gh
 sudo gh auth login --hostname github.com --git-protocol https --web
 ```
 
@@ -166,7 +173,7 @@ sudo bash ./setup-application.sh register --app example-app \
   --latest-release owner/example-app
 ```
 
-For local release inputs, skip GitHub CLI setup. Copy the reviewed values and digest overrides to
+For local release inputs, skip GitHub sign-in. Copy the reviewed values and digest overrides to
 the server and use `--values FILE --overrides FILE` in place of `--latest-release owner/example-app`.
 
 Expect successful credentials, PostgreSQL and Silo Jobs and all three Deployments
