@@ -10,7 +10,7 @@ Follow [team instructions](https://github.com/hehmde-lab/agent-team/blob/main/AG
 ## Read by task
 
 - <Behavior change> → <relevant story, code or README section>
-- <UI work> → <local design brief, usually `docs/ui-design.md`, following the [shared UI standards](https://github.com/hehmde-lab/agent-team/blob/main/docs/organization/ui-design.md)>
+- <UI work> → <link to `README.md#ui-design` and the [shared UI standards](https://github.com/hehmde-lab/agent-team/blob/main/docs/organization/ui-design.md)>
 - <Planning> → <local backlog, if any>
 
 ## Checks

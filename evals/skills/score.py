@@ -12,7 +12,7 @@ RULES = {
         "hehmde-task-context",
         [
             "shared|team|organization",
-            r"ui-design\.md|project brief|local design",
+            r"readme.{0,40}design|design.{0,40}readme",
             "visible (text|label|word)|keep .{0,30}label",
             "accessible name|accessibility label|screen reader",
         ],

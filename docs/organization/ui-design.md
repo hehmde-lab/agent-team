@@ -21,7 +21,7 @@ Use custom icons when they make a product concept easier to recognize or give a 
 
 ## Project design brief
 
-Keep product-specific decisions in the project's existing design guide or `docs/ui-design.md`. Link it from the project's `AGENTS.md`. Use this outline for new briefs. A few concrete examples are enough.
+Keep product-specific decisions in the `## UI design` section of the application's root `README.md`. Link to `README.md#ui-design` from the application's `AGENTS.md`. Use this outline for new briefs. A few concrete examples are enough.
 
 | Include | Question to answer |
 | --- | --- |

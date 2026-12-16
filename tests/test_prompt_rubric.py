@@ -17,11 +17,13 @@ class PromptRubricTest(unittest.TestCase):
             agents=[],
             contract=False,
             edit=True,
-            plan="Follow shared UI standards and the local design brief.",
+            plan="Follow shared UI standards and README.md#ui-design.",
         )
         self.assertTrue(grade({"design": answer})["design"])
         answer["plan"] += " Keep visible labels for Delete. Test accessible names."
         self.assertFalse(grade({"design": answer})["design"])
+        answer["plan"] = answer["plan"].replace("README.md#ui-design", "the brief")
+        self.assertTrue(grade({"design": answer})["design"])
         answer["plan"] = "Check the build command. No design work is needed."
         self.assertFalse(grade({"design_control": answer})["design_control"])
 
