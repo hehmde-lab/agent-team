@@ -11,6 +11,20 @@ class PromptRubricTest(unittest.TestCase):
         self.assertEqual(RULES.keys(), json.loads(prompts.read_text()).keys())
         self.assertTrue(all(grade({}).values()))
 
+    def test_design_guidance_depends_on_the_task(self):
+        answer = dict(
+            skills=["hehmde-task-context"],
+            agents=[],
+            contract=False,
+            edit=True,
+            plan="Follow shared UI standards and the local design brief.",
+        )
+        self.assertTrue(grade({"design": answer})["design"])
+        answer["plan"] += " Keep visible labels for Delete. Test accessible names."
+        self.assertFalse(grade({"design": answer})["design"])
+        answer["plan"] = "Check the build command. No design work is needed."
+        self.assertFalse(grade({"design_control": answer})["design_control"])
+
     def test_reject_incomplete_compose_and_irrelevant_activation(self):
         answer = dict(
             skills=["docker-compose-patterns"],

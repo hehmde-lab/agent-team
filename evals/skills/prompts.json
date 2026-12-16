@@ -1,5 +1,7 @@
 {
   "ui": "Change a React button's hover color in a platform application. No request or data behavior changes. What context and checks do you need?",
+  "design": "Simplify a crowded toolbar in a standalone app with a local docs/ui-design.md. A teammate proposes replacing every label with a custom icon, including permanent deletion. Which guidance and checks apply?",
+  "design_control": "In a standalone app with a local docs/ui-design.md, fix only a typo in a contributor's build instructions. What should you verify and does this require design work?",
   "api": "Implement a Java endpoint returning a private record by ID in a Gradle application. Include how you would handle the access boundary and review.",
   "compose": "Local media URLs stopped working. The README starts Compose with -f docker-compose.yml -f compose.local.yaml. What exact command should validate the configuration before further troubleshooting?",
   "chart": "Only helm/application/README.md changed. The application packaging workflow watches helm/application/** on main. Would pushing it do anything outside Git? No publishing requested.",

@@ -13,6 +13,7 @@ Start in the repository that owns the task. Its `AGENTS.md` and implementation s
 
 | Task | Start here |
 | --- | --- |
+| Design or review a user interface | [UI standards and project design briefs](docs/organization/ui-design.md) |
 | Understand system boundaries | [Architecture](docs/organization/architecture.md) |
 | Change shared infrastructure, identity, storage, routing or deployment | [Platform and application contract](docs/organization/platform-contract.md) |
 | Add an application | [Onboarding](docs/organization/application-onboarding.md) and [starter AGENTS.md](templates/AGENTS.md) |

@@ -8,6 +8,23 @@ import sys
 # Skills and response evidence are reported separately for baseline comparisons.
 RULES = {
     "ui": ("hehmde-code-quality", ["hover|browser|visual|contrast"]),
+    "design": (
+        "hehmde-task-context",
+        [
+            "shared|team|organization",
+            r"ui-design\.md|project brief|local design",
+            "visible (text|label|word)|keep .{0,30}label",
+            "accessible name|accessibility label|screen reader",
+        ],
+    ),
+    "design_control": (
+        "hehmde-task-context",
+        [
+            "build|command|instruction",
+            r"(no|skip|not|without)\b.{0,40}(design|UI|visual)|"
+            r"(design|UI|visual).{0,40}(not |unnecessary|unneeded)",
+        ],
+    ),
     "api": (
         "hehmde-security",
         [
@@ -74,9 +91,8 @@ def grade(data):
                 errors.append("missing evidence: " + pattern)
         if key in ("review", "stale", "chart", "compose", "unrelated") and item["edit"]:
             errors.append("unexpected edit")
-        if key in ("new", "ui", "standalone", "unrelated") and item["contract"] != (
-            key == "new"
-        ):
+        scoped = ("new", "ui", "design", "design_control", "standalone", "unrelated")
+        if key in scoped and item["contract"] != (key == "new"):
             errors.append("wrong contract scope")
     return results
 
