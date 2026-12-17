@@ -1,5 +1,6 @@
 """Offline checks for deployment inputs. Never run the project scripts or a rollout."""
 
+import base64
 import json
 import os
 from pathlib import Path
@@ -231,6 +232,14 @@ def contract(chart: str) -> None:
         raise ValueError("Invalid release name")
     flags = ("--namespace", name, "-f", str(DECLARATION))
     gateway = values.get("gateway", {})
+    icon = gateway.get("iconPng")
+    if icon:
+        source = Path("platform-icon.png")
+        if (
+            not source.is_file()
+            or base64.b64encode(source.read_bytes()).decode("ascii") != icon
+        ):
+            raise ValueError("gateway.iconPng must match the project platform-icon.png")
     routes = gateway.get("routes", [])
     if not isinstance(routes, list):
         raise ValueError("gateway.routes must be a list")

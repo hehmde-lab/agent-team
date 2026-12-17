@@ -54,6 +54,14 @@ sequenceDiagram
 4. **Wait for both sides.** Provisioning Jobs are ordinary revision-specific resources. Pods may start before provisioning finishes. Use `--wait --wait-for-jobs` and inspect Jobs in `platform` as well as the application rollout. A missing Secret can block Pods while a Job fails.
 5. **Activate private access separately.** When using the shared gateway, install registration with routes disabled. With automatic reconciliation, the Helm hook checks the imported policy and outpost assignment. A later upgrade checks protected evidence before activating routes. See [security](security.md).
 
+## Application icons
+
+Keep a square `platform-icon.png` beside `platform-values.yaml` in each application repository. Use a recognizable mark that works at 32 pixels. A 96 × 96 PNG is a good starting point. Use non-sensitive artwork, since users of the shared gateway can load the icon before opening the application.
+
+Set `gateway.iconPng` to the quoted, single-line Base64 of that file. Run `python -c "import base64, pathlib; print(base64.b64encode(pathlib.Path('platform-icon.png').read_bytes()).decode())"` from the project root to obtain it. Commit both files together. The offline contract check compares the value with the file. Embedding the bytes lets a release carry its icon in the same values file, including for an API-only app.
+
+The application chart serves the icon at `/<base>/.well-known/app-icon.png` and supplies that path to the Authentik dashboard and Atlas. Keep the PNG within 256 × 256 pixels and 32 KiB. Older apps can omit the field. Atlas then uses a generic mark. To remove a previously registered icon, set `gateway.iconPng: ""` explicitly. Repeat registration with routes closed before activating a changed icon.
+
 ## Gateway routes
 
 Keep the application slug stable. It identifies the Authentik application, its groups and the signed media path. The public base path defaults to `/<slug>`. To choose another address, set `gateway.basePath` once for the whole application. Use one unique segment starting with `/`, with up to 48 lowercase letters or digits separated by single hyphens. Reserve platform paths for the platform.

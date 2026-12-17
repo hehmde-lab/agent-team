@@ -220,6 +220,17 @@ metadata: {name: example-reports, namespace: example}
         ):
             infra.contract("chart")
 
+    def test_icon_matches_project_asset(self):
+        self.add("platform-values.yaml", "components: {}\ngateway: {iconPng: YWJj}")
+        with contextlib.chdir(self.root), patch("lab.infra._helm", return_value=""):
+            with self.assertRaisesRegex(ValueError, "platform-icon.png"):
+                infra.contract("chart")
+            self.add("platform-icon.png", "different")
+            with self.assertRaisesRegex(ValueError, "platform-icon.png"):
+                infra.contract("chart")
+            self.add("platform-icon.png", "abc")
+            infra.contract("chart")
+
     def test_old_gateway_route_map_is_rejected_before_rendering(self):
         self.add("platform-values.yaml", "gateway: {routes: {paths: []}}")
         with (
