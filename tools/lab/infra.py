@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 import yaml
 
@@ -225,21 +226,73 @@ def _helm(*args: str, reject: tuple[str, ...] = ()) -> str:
     return result.stdout
 
 
+def _icon_override(chart: str, gateway: dict) -> dict | None:
+    path = gateway.get("icon")
+    if gateway.get("iconPng") is not None:
+        if path is not None:
+            raise ValueError("Choose gateway.icon or gateway.iconPng")
+        return None
+    implicit = path is None
+    if implicit:
+        defaults = Path(chart) / "values.yaml"
+        if not defaults.is_file():
+            return None
+        path = (
+            yaml.safe_load(defaults.read_text(encoding="utf-8"))
+            .get("gateway", {})
+            .get("icon")
+        )
+        if path is None:
+            return None
+    if path == "":
+        return {"icon": None, "iconPng": ""}
+    if (
+        not isinstance(path, str)
+        or len(path) > 255
+        or not re.fullmatch(
+            r"(?:\./)?(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.png",
+            path,
+        )
+    ):
+        raise ValueError("gateway.icon must be a project-relative PNG path")
+    source = DECLARATION.parent
+    for part in Path(path).parts:
+        source /= part
+        if source.is_symlink():
+            raise ValueError("gateway.icon cannot use symbolic links")
+    if implicit and not source.exists():
+        return None
+    if not source.is_file() or not source.resolve().is_relative_to(
+        DECLARATION.parent.resolve()
+    ):
+        raise ValueError("Missing or invalid gateway.icon file")
+    if not 0 < source.stat().st_size <= 32768:
+        raise ValueError("gateway.icon must be nonempty and at most 32 KiB")
+    return {
+        "icon": None,
+        "iconPng": base64.b64encode(source.read_bytes()).decode("ascii"),
+    }
+
+
 def contract(chart: str) -> None:
     values = yaml.safe_load(DECLARATION.read_text(encoding="utf-8"))
+    icon = _icon_override(chart, values.get("gateway", {}))
+    with TemporaryDirectory() as temp:
+        flags = ("-f", str(DECLARATION))
+        if icon is not None:
+            # Let the provider validate the PNG. Keep the bytes off the command line.
+            override = Path(temp) / "icon.json"
+            override.write_text(json.dumps({"gateway": icon}), encoding="utf-8")
+            flags += ("-f", str(override))
+        _check_render(chart, values, flags)
+
+
+def _check_render(chart: str, values: dict, inputs: tuple[str, ...]) -> None:
     name = values.get("nameOverride") or "example"
     if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name):
         raise ValueError("Invalid release name")
-    flags = ("--namespace", name, "-f", str(DECLARATION))
+    flags = ("--namespace", name, *inputs)
     gateway = values.get("gateway", {})
-    icon = gateway.get("iconPng")
-    if icon:
-        source = Path("platform-icon.png")
-        if (
-            not source.is_file()
-            or base64.b64encode(source.read_bytes()).decode("ascii") != icon
-        ):
-            raise ValueError("gateway.iconPng must match the project platform-icon.png")
     routes = gateway.get("routes", [])
     if not isinstance(routes, list):
         raise ValueError("gateway.routes must be a list")

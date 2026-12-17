@@ -58,9 +58,11 @@ sequenceDiagram
 
 Keep a square `platform-icon.png` beside `platform-values.yaml` in each application repository. Use a recognizable mark that works at 32 pixels. A 96 × 96 PNG is a good starting point. Use non-sensitive artwork, since users of the shared gateway can load the icon before opening the application.
 
-Set `gateway.iconPng` to the quoted, single-line Base64 of that file. Run `python -c "import base64, pathlib; print(base64.b64encode(pathlib.Path('platform-icon.png').read_bytes()).decode())"` from the project root to obtain it. Commit both files together. The offline contract check compares the value with the file. Embedding the bytes lets a release carry its icon in the same values file, including for an API-only app.
+The application chart defaults `gateway.icon` to `./platform-icon.png`. Commit the PNG and omit the setting. For local setup, copy the file beside the primary values file. With GitHub release values, setup reads both files from the same commit. Apps without a default file can still deploy.
 
-The application chart serves the icon at `/<base>/.well-known/app-icon.png` and supplies that path to the Authentik dashboard and Atlas. Keep the PNG within 256 × 256 pixels and 32 KiB. Older apps can omit the field. Atlas then uses a generic mark. To remove a previously registered icon, set `gateway.iconPng: ""` explicitly. Repeat registration with routes closed before activating a changed icon.
+To require an icon in another location, set `gateway.icon: ./assets/mark.png`. Explicit paths must exist, stay inside the values directory and avoid symbolic links. Use a PNG up to 256 × 256 pixels and 32 KiB. Setup packages the image for Helm. Direct Helm callers and older releases can still supply `gateway.iconPng` instead. See [chart inputs](https://github.com/hehmde-lab/home-platform/blob/main/helm/application/README.md#shared-application-icon).
+
+The chart serves the icon at `/<base>/.well-known/app-icon.png` for Authentik and Atlas. Set `gateway.icon: ""` to clear a registered icon. Repeat registration with routes closed before activating a changed icon. Activation reuses the registered bytes.
 
 ## Gateway routes
 
@@ -94,6 +96,8 @@ Replace the previous `gateway.routes` map with the list. Leave `gateway.routesEn
 Every application component image must declare a numeric non-root user in its final stage, for example `USER 10001:10001`. The application chart defaults to `runAsNonRoot: true` and leaves the UID to the image. Omit `securityContext` when the shared defaults suffice. Before upgrading a release that ran as root, verify its new image can start, serve requests and write temporary files under its own UID.
 
 Under each component, declare the services it uses and any extra non-secret settings. Omit `config` when neither is needed. The chart derives service addresses from the platform namespace, service names and ports. Use the same variable names in every app, without an application prefix.
+
+Use `gateway.routes` to direct incoming requests to a component. Include `gateway` in `config.uses` only if that component reads the gateway settings at runtime. A static frontend can have a protected route without any injected variables.
 
 ```yaml
 config:

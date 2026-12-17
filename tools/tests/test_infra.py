@@ -220,16 +220,52 @@ metadata: {name: example-reports, namespace: example}
         ):
             infra.contract("chart")
 
-    def test_icon_matches_project_asset(self):
-        self.add("platform-values.yaml", "components: {}\ngateway: {iconPng: YWJj}")
-        with contextlib.chdir(self.root), patch("lab.infra._helm", return_value=""):
-            with self.assertRaisesRegex(ValueError, "platform-icon.png"):
-                infra.contract("chart")
-            self.add("platform-icon.png", "different")
-            with self.assertRaisesRegex(ValueError, "platform-icon.png"):
-                infra.contract("chart")
+    def test_icon_uses_chart_path_and_temporary_values(self):
+        self.add("chart/values.yaml", "gateway: {icon: ./platform-icon.png}")
+        self.add("platform-values.yaml", "components: {}")
+        with contextlib.chdir(self.root):
+            self.assertIsNone(infra._icon_override("chart", {}))
             self.add("platform-icon.png", "abc")
-            infra.contract("chart")
+            overrides = []
+
+            def render(*args, **kwargs):
+                path = Path(args[args.index("platform-values.yaml") + 2])
+                overrides.append(path)
+                self.assertEqual(
+                    json.loads(path.read_text()),
+                    {"gateway": {"icon": None, "iconPng": "YWJj"}},
+                )
+                return ""
+
+            with patch("lab.infra._helm", side_effect=render):
+                infra.contract("chart")
+            self.assertTrue(overrides)
+            self.assertFalse(overrides[0].exists())
+
+    def test_icon_overrides_and_legacy_input(self):
+        with contextlib.chdir(self.root):
+            self.add("assets/mark.v2.png", "test")
+            self.assertEqual(
+                infra._icon_override("chart", {"icon": "./assets/mark.v2.png"}),
+                {"icon": None, "iconPng": "dGVzdA=="},
+            )
+            self.assertIsNone(infra._icon_override("chart", {"iconPng": "YWJj"}))
+            self.assertEqual(
+                infra._icon_override("chart", {"icon": ""}),
+                {"icon": None, "iconPng": ""},
+            )
+            for bad in (
+                {"icon": "./platform-icon.png"},
+                {"icon": "../outside.png"},
+                {"icon": "https://example.com/icon.png"},
+                {"icon": "assets/mark.v2.png", "iconPng": "YWJj"},
+                {"icon": False},
+            ):
+                with (
+                    self.subTest(bad=bad),
+                    self.assertRaisesRegex(ValueError, "gateway.icon"),
+                ):
+                    infra._icon_override("chart", bad)
 
     def test_old_gateway_route_map_is_rejected_before_rendering(self):
         self.add("platform-values.yaml", "gateway: {routes: {paths: []}}")

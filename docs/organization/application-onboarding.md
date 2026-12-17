@@ -1,6 +1,8 @@
 # Onboard an application
 
-The application team supplies images and one `platform-values.yaml`.
+The application team supplies images, one `platform-values.yaml` and an optional
+[platform-icon.png](platform-contract.md#application-icons) beside the values file.
+Keep the files together when copying local inputs to the server.
 A trusted platform administrator reviews the [contract](platform-contract.md)
 and installs the [application chart](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md). The release can
 create privileged provisioning Jobs and policies outside the app namespace.
