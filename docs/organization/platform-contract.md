@@ -101,6 +101,15 @@ renders a CronJob without a Service. Keep it out of gateway routes. Use the same
 component image publication, resource settings and platform variable groups.
 Keep jobs idempotent because scheduling can skip or duplicate a run.
 
+Atlas lists scheduled components within its discovery scope. To let the
+platform administrator start a one-off copy of the deployed Job template,
+set `components.<name>.cronJob.allowManualRun: true`. The default is false.
+This requires protected application registration, a separate platform
+[runner](https://github.com/hehmde-lab/home-platform/blob/main/docs/platform-chart.md#manual-runs)
+and a fresh registration and activation when the approved set changes.
+Preserve application permissions and serialize work that cannot overlap.
+The CronJob's concurrency policy covers scheduled starts only.
+
 Every application component image must declare a numeric non-root user in its final stage, for example `USER 10001:10001`. The application chart defaults to `runAsNonRoot: true` and leaves the UID to the image. Omit `securityContext` when the shared defaults suffice. Before upgrading a release that ran as root, verify its new image can start, serve requests and write temporary files under its own UID.
 
 Under each component, declare the services it uses and any extra non-secret settings. Omit `config` when neither is needed. The chart derives service addresses from the platform namespace, service names and ports. Use the same variable names in every app, without an application prefix.

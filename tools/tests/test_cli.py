@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lab import cli
 
@@ -73,6 +73,19 @@ class LabTest(unittest.TestCase):
             ["./gradlew", "--no-daemon", "spotlessCheck", "check", "test", "build"],
         )
 
+    def test_windows_launchers_preserve_arguments_and_use_local_wrappers(self):
+        folder = Path("service")
+        self.put("service/gradlew.bat")
+        self.assertEqual(
+            cli.windows_command(folder, ("./gradlew", "test")),
+            ((folder / "gradlew.bat").absolute().as_posix(), "test"),
+        )
+        self.assertEqual(
+            cli.windows_command(folder, ("npm", "run", "build")),
+            ("npm.cmd", "run", "build"),
+        )
+        self.assertEqual(cli.windows_command(folder, ("./mvnw",)), ("./mvnw",))
+
     def test_changed_handles_untracked_staged_committed_and_shared_paths(self):
         self.app()
         args = ("verify", "--changed", "--plan", "--base", "HEAD")
@@ -116,6 +129,58 @@ class LabTest(unittest.TestCase):
         self.assertEqual(
             self.invoke("verify", code=2)["checks"][0]["profile"], "discovery"
         )
+
+    def test_go_module_checks_own_files_and_embedded_javascript(self):
+        self.put("viewer/go.mod", "module example.invalid/viewer\n")
+        self.put("viewer/main.go", "package main\n")
+        self.put("viewer/web/map.js")
+        self.put("viewer/map.test.mjs")
+        self.put("viewer/lib/go.mod", "module example.invalid/lib\n")
+        self.put("viewer/lib/a.go", "package lib\n")
+        with patch("lab.cli.shutil.which", return_value="available"):
+            checks = self.invoke("verify", "--plan")["checks"]
+        commands = [c["command"] for c in checks if c["component"] == "viewer"]
+        self.assertIn(["gofmt", "-l", "./main.go"], commands)
+        self.assertIn(["go", "vet", "-mod=readonly", "./..."], commands)
+        self.assertIn(["go", "test", "-mod=readonly", "./..."], commands)
+        self.assertIn(
+            ["go", "build", "-mod=readonly", "-o", os.devnull, "./..."], commands
+        )
+        self.assertIn(["node", "--check", "./web/map.js"], commands)
+        self.assertIn(["node", "--check", "./map.test.mjs"], commands)
+        self.assertIn(["node", "--test", "./map.test.mjs"], commands)
+        self.assertIn(["gofmt", "-l", "./a.go"], [c["command"] for c in checks])
+
+    def test_go_checks_cannot_mask_missing_embedded_javascript_tests(self):
+        self.put("go.mod", "module example.invalid/viewer\n")
+        self.put("main.go", "package main\n")
+        self.put("web/map.js")
+        with patch("lab.cli.shutil.which", return_value="available"):
+            checks = self.invoke("verify", "--plan", code=2)["checks"]
+        [failure] = [c for c in checks if c["status"] == "blocked"]
+        self.assertIn("Embedded JavaScript requires", failure["reason"])
+
+    def test_go_format_check_fails_on_output_even_with_zero_exit(self):
+        self.put("go.mod", "module example.invalid/demo\n")
+        source = self.put("main.go", "package   main\n")
+        runner = Mock()
+        runner.run.return_value = subprocess.CompletedProcess(
+            [], 0, stdout=b"main.go\n"
+        )
+        with (
+            patch("lab.cli.shutil.which", return_value="available"),
+            patch.object(cli, "subprocess", runner),
+        ):
+            checks = self.invoke("verify", code=1)["checks"]
+            self.assertEqual(checks[0]["status"], "failed")
+            self.assertTrue(all(c["status"] == "passed" for c in checks[1:]))
+            runner.run.return_value.stdout = b""
+            self.assertEqual(self.invoke("verify")["status"], "passed")
+            self.assertEqual(source.read_text(), "package   main\n")
+            self.assertEqual(
+                self.invoke("format", "--plan")["checks"][0]["command"],
+                ["gofmt", "-w", "./main.go"],
+            )
 
     def test_format_is_opt_in_and_exemption_expires(self):
         f = self.put("main.py", "x  = 1\n")

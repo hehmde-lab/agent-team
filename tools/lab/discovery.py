@@ -22,7 +22,7 @@ IGNORED = {
     ".ruff_cache",
 }
 JAVA = {"pom.xml", "build.gradle", "build.gradle.kts"}
-UNSUPPORTED = {"Cargo.toml", "go.mod", "Gemfile", "composer.json", "mix.exs"}
+UNSUPPORTED = {"Cargo.toml", "Gemfile", "composer.json", "mix.exs"}
 
 
 def git(root, *args):
@@ -171,6 +171,47 @@ def java(folder, filename, files):
         )
 
 
+def go_checks(folder, files):
+    # A nested module owns its own sources. npm projects keep their own checks.
+    owned = [
+        f.relative_to(folder)
+        for f in sorted(files)
+        if f.suffix in {".go", ".js", ".mjs"}
+        and next((p for p in f.parents if p / "go.mod" in files), None) == folder
+        and not (
+            f.suffix != ".go" and any(p / "package.json" in files for p in f.parents)
+        )
+    ]
+    go = [f"./{f.as_posix()}" for f in owned if f.suffix == ".go"]
+    if not go:
+        yield Check(folder, "go", "build", (), reason="No Go source in module")
+        return
+    yield Check(folder, "go", "format:check", ("gofmt", "-l", *go))
+    yield Check(folder, "go", "format", ("gofmt", "-w", *go))
+    for stage, command in (("lint", "vet"), ("test", "test"), ("build", "build")):
+        output = ("-o", os.devnull) if stage == "build" else ()
+        yield Check(
+            folder, "go", stage, ("go", command, "-mod=readonly", *output, "./...")
+        )
+    tests = []
+    for path in owned:
+        if path.suffix in {".js", ".mjs"}:
+            arg = f"./{path.as_posix()}"
+            yield Check(folder, "javascript", "lint", ("node", "--check", arg))
+            if path.name == "test.mjs" or path.name.endswith(".test.mjs"):
+                tests.append(arg)
+    if tests:
+        yield Check(folder, "javascript", "test", ("node", "--test", *tests))
+    elif any(path.suffix in {".js", ".mjs"} for path in owned):
+        yield Check(
+            folder,
+            "unsupported",
+            "test",
+            (),
+            reason="Embedded JavaScript requires test.mjs or *.test.mjs",
+        )
+
+
 def python_checks(root, files):
     py = {f for f in files if f.suffix == ".py"}
     modules = {f.parent for f in files if f.name == "pyproject.toml"}
@@ -251,6 +292,8 @@ def discover(root, files):
     for f in sorted(files):
         if f.name == "package.json":
             checks.extend(node(root, f.parent, files))
+        elif f.name == "go.mod":
+            checks.extend(go_checks(f.parent, files))
         elif f.name in JAVA:
             # A parent build can omit a nested module or use another tool entirely.
             checks.extend(java(f.parent, f.name, files))
@@ -269,8 +312,8 @@ def discover(root, files):
         ".ts": {"package.json"},
         ".tsx": {"package.json"},
         ".jsx": {"package.json"},
-        ".js": {"package.json"},
-        ".mjs": {"package.json"},
+        ".js": {"package.json", "go.mod"},
+        ".mjs": {"package.json", "go.mod"},
         ".cjs": {"package.json"},
         ".java": JAVA,
         ".kt": JAVA,

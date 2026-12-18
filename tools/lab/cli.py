@@ -62,9 +62,21 @@ def plan(root, args):
     return tasks, scope
 
 
+def windows_command(cwd, cmd):
+    # CreateProcess does not resolve .cmd and .bat like a Windows shell.
+    if not cmd:
+        return cmd
+    if cmd[0] == "npm":
+        return ("npm.cmd", *cmd[1:])
+    for wrapper in ("./gradlew.bat", "./mvnw.cmd"):
+        if cmd[0] == wrapper[:-4] and (cwd / wrapper).is_file():
+            return ((cwd / wrapper).absolute().as_posix(), *cmd[1:])
+    return cmd
+
+
 def run(root, task, args):
     cwd = root / task.component
-    cmd = task.argv
+    cmd = windows_command(cwd, task.argv) if os.name == "nt" else task.argv
     entry = {
         "component": task.component.as_posix(),
         "profile": task.profile,
@@ -94,16 +106,23 @@ def run(root, task, args):
             )
         )
         try:
+            # gofmt -l reports unformatted paths but exits zero on valid syntax.
+            check_format = cmd[:2] == ("gofmt", "-l")
+            output = sys.stderr if args.json else None
             result = subprocess.run(
                 cmd,
                 cwd=cwd,
                 env=env,
                 stdin=subprocess.DEVNULL,
-                stdout=sys.stderr if args.json else None,
+                stdout=subprocess.PIPE if check_format else output,
             )
+            returncode = result.returncode
+            if check_format and result.stdout:
+                print(os.fsdecode(result.stdout), end="", file=output)
+                returncode = returncode or 1
             entry.update(
-                returncode=result.returncode,
-                status="passed" if result.returncode == 0 else "failed",
+                returncode=returncode,
+                status="passed" if returncode == 0 else "failed",
             )
         except OSError as exc:
             entry.update(status="blocked", reason=str(exc))
