@@ -3,8 +3,9 @@
 The application team supplies images, one `platform-values.yaml` and an optional
 [platform-icon.png](platform-contract.md#application-icons) beside the values file.
 Keep the files together when copying local inputs to the server.
-A trusted platform administrator reviews the [contract](platform-contract.md)
-and installs the [application chart](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md). The release can
+A trusted platform administrator follows the [setup requirements](platform-contract.md#setup-entry-points)
+and uses `scripts/setup-application.sh` for every application install and update.
+The [application chart](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md) can
 create privileged provisioning Jobs and policies outside the app namespace.
 
 ## 1. Prepare the application
@@ -94,7 +95,7 @@ Use these two overrides only for offline rendering. Registration and the `bootst
 
 ## 3. Install with routes closed
 
-These are first-install steps. For a running release, follow [routine updates](#routine-updates). Review [ownership migration](platform-contract.md#changing-or-removing-a-release) before moving any existing resources. If the application uses bootstrap, independently match the protected administrator UID to the intended owner.
+The default [deploy mode](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#deploy-in-one-invocation) runs registration and activation in one invocation. The first-install example below uses the same script in two stages for an operator review before activation. For a running release, follow [routine updates](#routine-updates). Review [ownership migration](platform-contract.md#changing-or-removing-a-release) before moving any existing resources. If the application uses bootstrap, independently match the protected administrator UID to the intended owner.
 
 ### Copy setup files to the server
 
@@ -112,26 +113,17 @@ scp -r scripts operator@server:home-platform-setup/
 ssh operator@server
 ```
 
-Run both setup scripts **on the server**, from the copied directory.
+Run setup **on the server**, from the copied directory.
 
 ```bash
 cd ~/home-platform-setup/scripts
 ```
 
-For a fresh server, follow [Debian setup](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/debian-bootstrap.md)
-and run `sudo bash ./setup-home-platform.sh` here at the installation step.
-Platform setup calls `init-server.sh` to install host tools, including the
-GitHub CLI (`gh`). By default, platform setup also isolates Traefik and
-publishes the gateway to the tailnet.
-
-Skip platform installation when onboarding another app to a ready platform.
-If an existing managed Debian 13 server lacks `gh`, run the updated
-initializer once from the copied directory. It checks the existing K3s
-installation and installs missing packages without upgrading the Helm release.
-
-```bash
-sudo bash ./init-server.sh
-```
+For a fresh server, follow the [Debian prerequisites](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/debian-bootstrap.md)
+and run `sudo bash ./setup-home-platform.sh` once with no stage flags.
+It runs host initialization, installs tools including the GitHub CLI (`gh`),
+isolates Traefik and publishes the gateway to the tailnet. A ready platform
+needs only application setup when adding another app.
 
 Application setup reuses the server account's Helm login to GHCR. With
 `sudo`, this is the login used by platform setup. If the chart cannot be
@@ -213,6 +205,8 @@ denial of unsigned object reads. Record release revisions, image digests
 and the [recovery procedure](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/backup-restore.md).
 
 ## Routine updates
+
+Use `setup-application.sh` in its default [deploy mode](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#deploy-in-one-invocation) with the reviewed release inputs. It preserves active routes when registration and evidence are unchanged.
 
 For the first switch to the route list, follow the [gateway upgrade order](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md#upgrading-the-gateway-reconciler). If the image publication predates the route list, [select the updated values separately](#register-the-application).
 

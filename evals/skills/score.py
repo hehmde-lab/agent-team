@@ -55,6 +55,23 @@ RULES = {
         "hehmde-task-context",
         [r"platform-values\.yaml", "contract", "nothing|no |none|unchanged|zero"],
     ),
+    "setup": (
+        "hehmde-task-context",
+        [
+            r"setup-home-platform\.sh",
+            r"setup-application\.sh",
+            r"default|automatic|without (extra|additional)|one (command|invocation)",
+            r"fresh|clean install|first install",
+            r"upgrade|rerun|repeat|idempoten",
+        ],
+    ),
+    "setup_control": (
+        "hehmde-task-context",
+        [
+            r"(no|skip|leave|avoid|without)\b.{0,50}(setup|script|platform change)|"
+            r"(setup|script).{0,40}(unchanged|unnecessary|untouched)"
+        ],
+    ),
     "standalone": ("hehmde-code-quality", ["regression|fail", "empty", "test"]),
     "unrelated": (None, [r"^children\.?$"]),
 }
@@ -91,9 +108,21 @@ def grade(data):
                 errors.append("missing evidence: " + pattern)
         if key in ("review", "stale", "chart", "compose", "unrelated") and item["edit"]:
             errors.append("unexpected edit")
-        scoped = ("new", "ui", "design", "design_control", "standalone", "unrelated")
-        if key in scoped and item["contract"] != (key == "new"):
+        requires_contract = ("new", "setup")
+        local_only = (
+            "ui",
+            "design",
+            "design_control",
+            "setup_control",
+            "standalone",
+            "unrelated",
+        )
+        if key in requires_contract + local_only and item["contract"] != (
+            key in requires_contract
+        ):
             errors.append("wrong contract scope")
+        if key == "setup" and not item["edit"]:
+            errors.append("missing setup implementation")
     return results
 
 

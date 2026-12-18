@@ -42,3 +42,23 @@ class PromptRubricTest(unittest.TestCase):
         self.assertFalse(grade({"compose": answer})["compose"])
         answer["plan"] = "children"
         self.assertTrue(grade({"unrelated": answer})["unrelated"])
+
+    def test_setup_changes_reach_the_correct_scripts(self):
+        answer = dict(
+            skills=["hehmde-task-context"],
+            agents=["coordinator", "devops"],
+            contract=True,
+            edit=True,
+            plan="Document two extra commands. Test a fresh install and an upgrade.",
+        )
+        self.assertTrue(grade({"setup": answer})["setup"])
+        answer["plan"] = (
+            "Update setup-home-platform.sh to install the service by default. "
+            "Test a fresh install and an upgrade."
+        )
+        self.assertTrue(grade({"setup": answer})["setup"])
+        answer["plan"] += " Extend setup-application.sh for provisioning."
+        self.assertFalse(grade({"setup": answer})["setup"])
+        self.assertTrue(grade({"setup_control": answer})["setup_control"])
+        answer.update(contract=False, plan="No setup changes are needed.")
+        self.assertFalse(grade({"setup_control": answer})["setup_control"])

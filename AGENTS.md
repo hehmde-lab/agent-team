@@ -8,6 +8,8 @@ Start in the target repository identified by the task. Read its applicable instr
 
 A root `platform-values.yaml` declares an application's participation in the shared platform. When a task touches platform deployment, provisioning, storage, identity, networking or another shared interface, read the relevant [contract](docs/organization/platform-contract.md) sections and check the affected values against the provider. Include new applications and changes that remove a declaration. For onboarding use the [shared procedure](docs/organization/application-onboarding.md). For implementation and operations follow [Home Platform instructions](https://github.com/hehmde-lab/home-platform/blob/main/AGENTS.md). Standalone tasks need only the applicable engineering and local rules.
 
+Follow the [setup requirements](docs/organization/platform-contract.md#setup-entry-points). When implementing a feature that introduces setup work, update the responsible Home Platform script and its tests in the same task. Full platform setup must work with the default command alone. All application setup goes through the application script.
+
 For UI design, implementation and review, apply the [shared UI standards](docs/organization/ui-design.md) and the project's own design guidance.
 
 Keep examples neutral. A standard application requires no shared repository edits. Follow [documentation ownership](docs/engineering/documentation.md) and distinguish implemented capabilities from planned work.

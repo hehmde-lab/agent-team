@@ -8,7 +8,16 @@ For a Hehmde Lab application, use the repository-root `platform-values.yaml` as 
 
 This document defines shared responsibilities. Keep implementation and recovery procedures with the provider. The application owns its values, behavior and tests. Record exceptional constraints in its README only when needed. A standard application needs no separate integration document or registration in a list of projects.
 
-Use Home Platform's `scripts/setup-application.sh` as the entry point for application infrastructure setup and `scripts/setup-home-platform.sh` for platform infrastructure setup. The provider owns their operation and documentation; follow its recovery procedures when needed.
+## Setup entry points
+
+Home Platform owns both setup scripts. Run the commands below on the server from the directory containing the complete, trusted `scripts/` tree.
+
+- **Full platform setup** runs through `sudo bash scripts/setup-home-platform.sh`. The default invocation must install and configure every required platform component in one run, without opt-outs, feature flags, separate installers or follow-up setup commands. The script runs host initialization and the gateway stages itself. See [Debian setup](https://github.com/hehmde-lab/home-platform/blob/main/docs/runbooks/debian-bootstrap.md).
+- **All application setup** goes through `scripts/setup-application.sh`, including provisioning, registration, activation and updates. Use its default `deploy` mode for routine deployments. Use its `register` and `activate` modes when a rollout needs separate approval. See [application onboarding](application-onboarding.md).
+
+When a feature adds or changes setup work, update each affected script and its tests as part of the implementation. Scripts may call helpers and charts internally. Verify a fresh installation and a repeat run or upgrade through each entry point. A manual workaround in a runbook leaves the feature incomplete.
+
+Required credentials, safety checks and recovery procedures still apply. Reserve staged platform commands for maintenance, controlled rollouts and recovery.
 
 ## Who owns a change?
 
@@ -33,7 +42,7 @@ sequenceDiagram
   participant Jobs as Provisioning Jobs
   participant Data as PostgreSQL and Silo
   App->>Ops: Values and release digests
-  Ops->>Helm: Review and install in the app namespace
+  Ops->>Helm: Run setup-application.sh with reviewed inputs
   par Requested infrastructure
     Helm->>Jobs: Start Jobs in platform
     Jobs->>Jobs: Create or validate restricted app Secret
@@ -44,15 +53,15 @@ sequenceDiagram
   Helm-->>Ops: Check Jobs and workload readiness
   opt Shared gateway
     Ops->>Ops: Check registration, membership and recovery
-    Ops->>Helm: Activate routes in a later revision
+    Ops->>Helm: Activate through setup-application.sh
   end
 ```
 
 1. **Reserve names.** Check release and namespace, shared resource names, database role, bucket, hostname, routes and capacity. Names in `platform` must be unique across releases.
 2. **Choose services.** Enable each required service in `infrastructure`. List its consumers through each component's `config.uses`. These selections drive both the environment and the service's ingress policy. Check that no other policy admits unintended clients.
 3. **Supply configuration.** Use the standard variables below. Keep extra non-secret settings with their component in `config.env` and reference application-specific credentials by Secret name and key. The application chart's `platform.namespace` is a string. The platform chart uses `platform.namespace.name`.
-4. **Wait for both sides.** Provisioning Jobs are ordinary revision-specific resources. Pods may start before provisioning finishes. Use `--wait --wait-for-jobs` and inspect Jobs in `platform` as well as the application rollout. A missing Secret can block Pods while a Job fails.
-5. **Activate private access separately.** When using the shared gateway, install registration with routes disabled. With automatic reconciliation, the Helm hook checks the imported policy and outpost assignment. A later upgrade checks protected evidence before activating routes. See [security](security.md).
+4. **Wait for both sides.** Provisioning Jobs are ordinary revision-specific resources. Pods may start before provisioning finishes. The application script passes `--wait --wait-for-jobs` to Helm. Inspect Jobs in `platform` as well as the application rollout. A missing Secret can block Pods while a Job fails.
+5. **Verify private access.** For first deployment through the shared gateway, the script registers with routes closed. The Helm hook checks the imported policy and outpost assignment. Activation checks protected evidence in a later revision. Default `deploy` mode runs both stages in sequence. See [security](security.md).
 
 ## Application icons
 
