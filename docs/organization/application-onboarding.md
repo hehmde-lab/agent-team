@@ -67,10 +67,14 @@ Place each Dockerfile in its component directory (`web/`, `reports/` and `api/` 
 Set a numeric non-root `USER` in each runtime image. Check the built image with
 `docker image inspect --format '{{.Config.User}}' IMAGE` and test startup and
 required file writes with all capabilities dropped.
-Configure the [application image workflow](ci-cd.md), dispatch it on
-`main`, and verify the source commit, target architecture and scan reports.
-Before deployment, supply each component's `image.digest` from the same
-`release.json`. Use the exact `sha256:…` strings.
+Configure the [application image workflow](ci-cd.md) as
+`.github/workflows/publish-images.yml` with a `workflow_dispatch` trigger.
+To review images before installation, publish on `main` first and verify the
+source commit, target architecture and scan reports. Setup can also start
+publication during registration or deployment. It applies the component
+digests from one `release.json` as soon as publication succeeds and the
+release checks pass. For local overrides, copy the exact `sha256:…` strings
+from that manifest.
 
 From the app checkout, review the published private chart using a Helm login
 with package read access. Set `CHART_VERSION` to the reviewed chart version.
@@ -146,8 +150,11 @@ Omitting `--chart-version` selects the latest published application chart
 for registration or deployment. The chart version and application images
 are selected independently.
 
-Use `--latest-release` when the latest successful `publish-images.yml` run on
-`main` is the one you reviewed. Replace `owner/example-app` with the application
+By default, `--latest-release` selects the current commit on `main`. Setup
+reuses a successful publication for that commit or waits for one already
+underway. If neither is available, it starts `publish-images.yml` on `main`
+and waits for success. A failed publication stops setup before installation.
+Replace `owner/example-app` with the application
 repository. Setup uses the GitHub CLI (`gh`) to read the workflow artifact and
 the values at its source commit. The Helm login covers only the chart.
 
@@ -155,13 +162,15 @@ Setup checks workflow access using the current account's GitHub CLI
 credentials (root with `sudo`) before pulling the chart. If the lookup fails,
 check the repository name and connectivity. At the hidden prompt, enter a
 fine-grained GitHub personal access token limited to the application repository
-with **Actions** and **Contents** set to **Read-only**. Setup uses the token
-for this run only. It does not open a browser or save the token.
+with **Contents** set to **Read-only**. Set **Actions** to **Read-only**
+to reuse or watch a publication, or **Read and write** to let setup start
+one. Setup uses the token for this run only. It does not open a browser or
+save the token.
 
 For unattended runs, prepare access for the setup account or supply `GH_TOKEN`
 through a secret manager. If `GH_TOKEN` or `GITHUB_TOKEN` is already set and
-access fails, setup stops without prompting. If no successful run exists,
-publish the application images on `main` and review the results before retrying.
+access fails, setup stops without prompting. If the account cannot start
+a run, publish the images separately on `main` and retry.
 
 ```bash
 sudo bash ./setup-application.sh register --app example-app \
