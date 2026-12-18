@@ -355,16 +355,30 @@ def _check_render(chart: str, values: dict, inputs: tuple[str, ...]) -> None:
             reject=("gateway.basePath",),
         )
     resources = {
-        (r["kind"], r["metadata"]["name"], r["metadata"].get("namespace"))
+        (r["kind"], r["metadata"]["name"], r["metadata"].get("namespace")): r
         for r in yaml.safe_load_all(rendered)
         if r
     }
-    for component in values["components"]:
-        for kind in ("Deployment", "Service"):
-            if (kind, f"{name}-{component}", name) not in resources:
+    for component, settings in values["components"].items():
+        target = f"{name}-{component}"
+        scheduled = "cronJob" in settings
+        expected = ("CronJob",) if scheduled else ("Deployment", "Service")
+        for kind in expected:
+            if (kind, target, name) not in resources:
                 raise ValueError(
                     f"Missing {kind} for {component} in the application namespace"
                 )
+        for kind in {"Deployment", "Service", "CronJob"} - set(expected):
+            if (kind, target, name) in resources:
+                raise ValueError(f"Unexpected {kind} for {component}")
+        if scheduled:
+            cron = settings["cronJob"]
+            spec = resources["CronJob", target, name].get("spec", {})
+            if not isinstance(cron, dict) or any(
+                not cron.get(key) or spec.get(key) != cron[key]
+                for key in ("schedule", "timeZone")
+            ):
+                raise ValueError(f"Incorrect CronJob schedule for {component}")
     _helm(
         "template",
         name,

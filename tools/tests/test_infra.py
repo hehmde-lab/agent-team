@@ -153,6 +153,32 @@ metadata: {name: example-api, namespace: example}
             with self.assertRaisesRegex(ValueError, "Missing Deployment"):
                 infra.contract("chart")
 
+    def test_scheduled_component_requires_a_matching_cronjob_only(self):
+        self.add(
+            "platform-values.yaml",
+            """components:
+  cleanup:
+    cronJob: {schedule: '0 3 * * *', timeZone: Etc/UTC}
+""",
+        )
+        rendered = """kind: CronJob
+metadata: {name: example-cleanup, namespace: example}
+spec: {schedule: '0 3 * * *', timeZone: Etc/UTC}
+"""
+        with contextlib.chdir(self.root), patch("lab.infra._helm") as helm:
+            helm.return_value = rendered
+            infra.contract("chart")
+            for kind in ("Deployment", "Service"):
+                helm.return_value = rendered.replace("CronJob", kind)
+                with self.assertRaisesRegex(ValueError, "Missing CronJob"):
+                    infra.contract("chart")
+                helm.return_value += "---\n" + rendered
+                with self.assertRaisesRegex(ValueError, "Unexpected " + kind):
+                    infra.contract("chart")
+            helm.return_value = rendered.replace("Etc/UTC", "Europe/Kyiv")
+            with self.assertRaisesRegex(ValueError, "Incorrect CronJob schedule"):
+                infra.contract("chart")
+
     def test_offline_render_only_excludes_guarded_bootstrap(self):
         self.add(
             "platform-values.yaml",

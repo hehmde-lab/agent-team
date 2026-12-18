@@ -155,8 +155,9 @@ reuses a successful publication for that commit or waits for one already
 underway. If neither is available, it starts `publish-images.yml` on `main`
 and waits for success. A failed publication stops setup before installation.
 Replace `owner/example-app` with the application
-repository. Setup uses the GitHub CLI (`gh`) to read the workflow artifact and
-the values at its source commit. The Helm login covers only the chart.
+repository. Setup uses the GitHub CLI (`gh`) to read the workflow artifact.
+By default it reads `platform-values.yaml` at the same commit. The Helm login
+covers only the chart.
 
 Setup checks workflow access using the current account's GitHub CLI
 credentials (root with `sudo`) before pulling the chart. If the lookup fails,
@@ -178,8 +179,13 @@ sudo bash ./setup-application.sh register --app example-app \
   --latest-release owner/example-app
 ```
 
-For local release inputs, skip the repository token. Copy the reviewed values and digest overrides to
-the server and use `--values FILE --overrides FILE` in place of `--latest-release owner/example-app`.
+For a **configuration-only update**, reuse the reviewed images. Check that the
+new settings work with those images and that the component names still match.
+Choose the values source when registering or deploying.
+
+- To use a branch or tag in the same repository, add `--values-ref main` or `--values-ref v1.2.3` to `--latest-release owner/example-app`. Setup resolves the name once per run and reports the commit used for `platform-values.yaml`. To reuse that exact configuration later, pass the full commit ID to `--values-ref`.
+- To use a reviewed file on the server, add `--values FILE` to `--latest-release owner/example-app`. Both options keep the image digests from the selected publication.
+- To pin an exact release independently of the latest successful run, copy the reviewed values and digest overrides to the server. Use `--values FILE --overrides FILE` without `--latest-release`. This also works with older setup scripts and requires no repository token.
 
 Expect successful credentials, PostgreSQL and Silo Jobs and all three Deployments
 ready. Workloads can start alongside provisioning. On failure, check Job
@@ -208,7 +214,7 @@ and the [recovery procedure](https://github.com/hehmde-lab/home-platform/blob/ma
 
 ## Routine updates
 
-For the first switch to the route list, follow the [gateway upgrade order](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md#upgrading-the-gateway-reconciler). Use a publication containing the updated application values or provide the reviewed files explicitly. A previous release manifest still selects the values at its own commit.
+For the first switch to the route list, follow the [gateway upgrade order](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md#upgrading-the-gateway-reconciler). If the image publication predates the route list, [select the updated values separately](#register-the-application).
 
 When changing the public address, keep the slug and release unchanged. Schedule downtime and register the updated inputs with `--allow-route-downtime`. Check the new launch URL, group binding and outpost before activation. Verify the old address no longer serves the application and update bookmarks and clients. Coordinate gateway changes one application at a time.
 

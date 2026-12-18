@@ -93,6 +93,14 @@ Replace the previous `gateway.routes` map with the list. Leave `gateway.routesEn
 
 ## Runtime interface
 
+Components without a `cronJob` block run as a Deployment with a Service.
+To schedule a component, declare `components.<name>.cronJob` with a five-field
+schedule and explicit time zone. The block alone selects the workload type.
+The [application chart](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md)
+renders a CronJob without a Service. Keep it out of gateway routes. Use the same
+component image publication, resource settings and platform variable groups.
+Keep jobs idempotent because scheduling can skip or duplicate a run.
+
 Every application component image must declare a numeric non-root user in its final stage, for example `USER 10001:10001`. The application chart defaults to `runAsNonRoot: true` and leaves the UID to the image. Omit `securityContext` when the shared defaults suffice. Before upgrading a release that ran as root, verify its new image can start, serve requests and write temporary files under its own UID.
 
 Under each component, declare the services it uses and any extra non-secret settings. Omit `config` when neither is needed. The chart derives service addresses from the platform namespace, service names and ports. Use the same variable names in every app, without an application prefix.
