@@ -104,9 +104,10 @@ Keep jobs idempotent because scheduling can skip or duplicate a run.
 Atlas lists scheduled components within its discovery scope. To let the
 platform administrator start a one-off copy of the deployed Job template,
 set `components.<name>.cronJob.allowManualRun: true`. The default is false.
-This requires protected application registration, a separate platform
-[runner](https://github.com/hehmde-lab/home-platform/blob/main/docs/platform-chart.md#manual-runs)
-and a fresh registration and activation when the approved set changes.
+Atlas submits the Job through its protected administrator route when
+[manual runs](https://github.com/hehmde-lab/home-platform/blob/main/docs/platform-chart.md#manual-runs)
+are enabled. The application grants access through protected registration.
+When the approved set changes, register with routes closed and activate again.
 Preserve application permissions and serialize work that cannot overlap.
 The CronJob's concurrency policy covers scheduled starts only.
 
