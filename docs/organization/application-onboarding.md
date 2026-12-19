@@ -151,14 +151,15 @@ repository. Setup uses the GitHub CLI (`gh`) to read the workflow artifact.
 By default it reads `platform-values.yaml` at the same commit. The Helm login
 covers only the chart.
 
-Setup checks workflow access using the current account's GitHub CLI
-credentials (root with `sudo`) before pulling the chart. If the lookup fails,
+Setup checks workflow access as the current account (root with `sudo`)
+before pulling the chart. If the lookup fails,
 check the repository name and connectivity. At the hidden prompt, enter a
 fine-grained GitHub personal access token limited to the application repository
 with **Contents** set to **Read-only**. Set **Actions** to **Read-only**
 to reuse or watch a publication, or **Read and write** to let setup start
-one. Setup uses the token for this run only. It does not open a browser or
-save the token.
+one. After the lookup succeeds, choose whether to [save the token for this
+repository](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#choose-release-inputs)
+on the setup host. Press Enter to use it for this run only.
 
 For unattended runs, prepare access for the setup account or supply `GH_TOKEN`
 through a secret manager. If `GH_TOKEN` or `GITHUB_TOKEN` is already set and
