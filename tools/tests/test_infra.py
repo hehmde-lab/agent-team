@@ -179,7 +179,7 @@ spec: {schedule: '0 3 * * *', timeZone: Etc/UTC}
             with self.assertRaisesRegex(ValueError, "Incorrect CronJob schedule"):
                 infra.contract("chart")
 
-    def test_offline_render_only_excludes_guarded_bootstrap(self):
+    def test_offline_render_excludes_guarded_bootstrap_and_registration(self):
         self.add(
             "platform-values.yaml",
             """components:
@@ -187,6 +187,10 @@ spec: {schedule: '0 3 * * *', timeZone: Etc/UTC}
     config: {uses: [database, bootstrap, gateway]}
   worker:
     config: {uses: [bootstrap]}
+gateway:
+  registration: {enabled: true}
+  mobile: {enabled: true}
+  routes: [{component: api, type: api, path: /api}]
 """,
         )
         rendered = "---\n".join(
@@ -196,16 +200,18 @@ spec: {schedule: '0 3 * * *', timeZone: Etc/UTC}
         )
         with (
             contextlib.chdir(self.root),
-            patch("lab.infra._helm", side_effect=["", "", rendered, ""]) as helm,
+            patch("lab.infra._helm", side_effect=["", "", rendered, "", ""]) as helm,
         ):
             infra.contract("chart")
-        guard, lint, render, denial = helm.call_args_list
+        guard, lint, render, *denials = helm.call_args_list
         self.assertIn(
             "platform bootstrap admission protection is unavailable",
             guard.kwargs["reject"],
         )
         self.assertNotIn("--set-json", guard.args)
-        for call in (lint, render, denial):
+        self.assertNotIn("gateway.mobile.enabled=false", " ".join(guard.args))
+        for call in (lint, render, *denials):
+            self.assertIn("gateway.mobile.enabled=false", " ".join(call.args))
             self.assertIn(
                 'components.api.config.uses=["database", "gateway"]', call.args
             )

@@ -339,7 +339,9 @@ def _check_render(chart: str, values: dict, inputs: tuple[str, ...]) -> None:
         )
         flags += offline + (
             "--set",
-            "platformBootstrap.enabled=false,gateway.registration.enabled=false,gateway.routesEnabled=false,gateway.automaticReconciliation=false",
+            "platformBootstrap.enabled=false,gateway.registration.enabled=false,"
+            "gateway.routesEnabled=false,gateway.automaticReconciliation=false,"
+            "gateway.mobile.enabled=false",
         )
     _helm("lint", chart, *flags)
     rendered = _helm("template", name, chart, *flags)

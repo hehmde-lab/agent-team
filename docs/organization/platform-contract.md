@@ -100,6 +100,30 @@ Authentik opens the root route if present, otherwise the first UI, otherwise the
 
 Replace the previous `gateway.routes` map with the list. Leave `gateway.routesEnabled` to the setup script. Upgrade the platform reconciler before registering the new chart. Repeat registration with routes closed to refresh verification evidence even when the launch URL stays the same. See the [onboarding example](application-onboarding.md#1-prepare-the-application) and [upgrade order](https://github.com/hehmde-lab/home-platform/blob/main/helm/home-platform/AUTHORIZATION.md#upgrading-the-gateway-reconciler).
 
+### Android access
+
+Mobile access is opt-in per application. With `gateway.mobile.enabled: true`, the application chart selects the sole API route, public client `<slug>-mobile` and callback `lab.hehmde.mobile:/oauth2redirect/<slug>`. Specify `component` to select one API among multiple components and override `redirectUri` for the debug package. Keep production mobile routes closed until verified on an isolated host. Upgrade Home Platform and both charts first, then register with routes closed through the application script. Follow the [provider's Android access procedure](https://github.com/hehmde-lab/home-platform/blob/main/docs/application-chart.md#android-access) for testing, activation and revocation.
+
+The host uses the system browser, authorization code, PKCE S256, state, nonce and `openid offline_access <slug>.mobile`. Access tokens last five minutes. Refresh tokens last 180 days and rotate on every renewal. The host renews on demand, including during background work. UserInfo confirms the account and supplies the catalog. The catalog alone grants no access.
+
+Both clients use the registered API path and its existing rewrite. For example, configure `path: /api` and `targetPath: /api` to serve `/<base>/api/` at `/api/`. Keep the Android registry in sync with the public base. Reserve the retired mobile prefix even under catch-all routes.
+
+| Incoming credentials | Gateway action |
+| --- | --- |
+| No Authorization header | Use the existing browser session and membership checks. Preserve SSO, browser cookies, Origin and CSRF checks. |
+| One bearer on an opted-in API | Call the shared validator once without the body. Use the registered issuer and audience. Strip raw credentials and forward only verified identity and `X-Platform-Mobile: <slug>-mobile`. |
+| Authorization with Cookie or Origin, empty, repeated or malformed credentials | Deny before either path can authenticate. Disabled or unavailable bearer support must never fall back to a browser session. |
+
+The validator verifies RS256 access tokens and requires the same stable `platform_uid` as the browser, an active account, the registered application in the signed catalog and exact `<slug>-users` membership. Admin membership alone is insufficient. Warm verification makes no Authentik calls. Public keys expire from the cache after one hour. Refresh recomputes eligibility for the grant owner. Revoking a grant or removing a privilege can leave an issued token valid for up to five minutes. Close bearer access first for emergency revocation.
+
+Only the protected gateway can supply identity. Match exactly one marker against `PLATFORM_MOBILE_CLIENT_ID` and allow only approved operations. The marker identifies the client grant and cannot prove which device sent a request. Enforce account, resource and upload permissions independently. Require the marker on every mobile-only operation, including reads. Keep browser security and signed media paths intact.
+
+### Android module ownership
+
+The [mobile repository](https://github.com/hehmde-lab/hehmde-lab-mobile) owns the host, SDK, credentials, bridge and APK distribution. Release maintainers supply the reviewed module registry as an external build input. Each app owns its frontend, module manifest, local build configuration, native libraries, web request policy, backend and private package publication. Keep a separate browser bundle without device actions. Use isolated web origins and a main-frame bridge. The host selects the app and account for every call. JavaScript must never receive credentials or choose arbitrary network destinations.
+
+Approve first-party native libraries individually because all modules in the APK share a sandbox. Review source revision, checksums, dependencies, permissions, exported components, initialization and job identifiers. A module cannot grant its own capabilities. Keep test fixtures separate from production credentials. See the [release procedure](https://github.com/hehmde-lab/hehmde-lab-mobile/blob/main/docs/releases.md) for signing, delivery and recovery.
+
 ## Runtime interface
 
 Components without a `cronJob` block run as a Deployment with a Service.
