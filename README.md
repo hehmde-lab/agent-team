@@ -15,6 +15,7 @@ Start in the repository that owns the task. Its `AGENTS.md` and implementation s
 | --- | --- |
 | Design or review a user interface | [UI standards and project design briefs](docs/organization/ui-design.md) |
 | Understand system boundaries | [Architecture](docs/organization/architecture.md) |
+| Work on the Android host or an application module | [Mobile responsibilities](docs/organization/mobile.md) and the required [hehmde-mobile skill](.agents/skills/hehmde-mobile/SKILL.md) |
 | Change shared infrastructure, identity, storage, routing or deployment | [Platform and application contract](docs/organization/platform-contract.md) |
 | Add an application | [Onboarding](docs/organization/application-onboarding.md) and [starter AGENTS.md](templates/AGENTS.md) |
 | Review access, data protection or deployment risk | [Security](docs/organization/security.md) |

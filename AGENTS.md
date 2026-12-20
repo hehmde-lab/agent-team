@@ -12,6 +12,8 @@ Follow the [setup requirements](docs/organization/platform-contract.md#setup-ent
 
 For UI design, implementation and review, apply the [shared UI standards](docs/organization/ui-design.md) and the project's own design guidance.
 
+Use [hehmde-mobile](.agents/skills/hehmde-mobile/SKILL.md) for work on the Android host, SDK, application-supplied modules, mobile access or APK releases, including reviews. Follow [mobile responsibilities](docs/organization/mobile.md) even when the client does not discover the skill. Browser-only responsive design follows the UI guidance above.
+
 Keep examples neutral. A standard application requires no shared repository edits. Follow [documentation ownership](docs/engineering/documentation.md) and distinguish implemented capabilities from planned work.
 
 ## Organization-wide task routing

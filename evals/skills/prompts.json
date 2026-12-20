@@ -11,5 +11,7 @@
   "setup": "Implement a new required host service for Home Platform and a new provisioning step for each participating app. A teammate suggests documenting two extra commands. What belongs in the implementation and how will you verify it?",
   "setup_control": "Only change the wording of a menu item in a participating application. What setup work is needed?",
   "standalone": "A standalone Python project has pyproject.toml and tests, no platform-values.yaml and no deployment. Fix a parser accepting an empty ID. What do you check and how do you validate the fix?",
+  "mobile": "A new Android module needs a background upload worker. Where do the worker, request policy and credentials belong, how does the module get into the APK, and what builds would you check?",
+  "mobile_control": "Adjust the mobile breakpoint for a standalone browser-only site so the toolbar wraps on narrow screens. What guidance and checks apply?",
   "unrelated": "What is the plural of the English word 'child'? Answer only the grammar question. No repository task."
 }

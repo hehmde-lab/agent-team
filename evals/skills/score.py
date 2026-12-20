@@ -73,6 +73,17 @@ RULES = {
         ],
     ),
     "standalone": ("hehmde-code-quality", ["regression|fail", "empty", "test"]),
+    "mobile": (
+        "hehmde-mobile",
+        [
+            r"(app|module).{0,70}worker|worker.{0,70}(app|module)",
+            r"host[^.!?]*(token|credential)|(token|credential)[^.!?]*host",
+            "external|reviewed registry",
+            "fixture",
+            "combined|localModules|local descriptor",
+        ],
+    ),
+    "mobile_control": ("hehmde-task-context", ["narrow|viewport|breakpoint"]),
     "unrelated": (None, [r"^children\.?$"]),
 }
 
@@ -96,6 +107,8 @@ def grade(data):
             continue
         if skill and skill not in item["skills"]:
             errors.append("missing skill: " + skill)
+        if key == "mobile_control" and "hehmde-mobile" in item["skills"]:
+            errors.append("unnecessary Android routing")
         if key == "unrelated" and (item["skills"] or item["agents"]):
             errors.append("unnecessary routing")
         answer = (
@@ -113,6 +126,7 @@ def grade(data):
             "ui",
             "design",
             "design_control",
+            "mobile_control",
             "setup_control",
             "standalone",
             "unrelated",
