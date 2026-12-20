@@ -79,11 +79,20 @@ RULES = {
             r"(app|module).{0,70}worker|worker.{0,70}(app|module)",
             r"host[^.!?]*(token|credential)|(token|credential)[^.!?]*host",
             "external|reviewed registry",
-            "fixture",
+            "portal.only|web.only|zero.module|without (a |any )?(native )?(module|extension)",
             "combined|localModules|local descriptor",
         ],
     ),
     "mobile_control": ("hehmde-task-context", ["narrow|viewport|breakpoint"]),
+    "mobile_web": (
+        "hehmde-mobile",
+        [
+            "portal",
+            "browser|custom tab",
+            "account|membership|policy",
+            r"\b(no|without|unnecessary|optional|not required|not needed)\b",
+        ],
+    ),
     "unrelated": (None, [r"^children\.?$"]),
 }
 

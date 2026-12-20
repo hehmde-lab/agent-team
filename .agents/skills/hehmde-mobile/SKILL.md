@@ -9,14 +9,14 @@ Use `hehmde-task-context` and [mobile responsibilities](../../../docs/organizati
 
 ## Locate the change
 
-- For a missing app, check the build's selected modules and generated registry, then the signed-in account's catalog and gateway registration. For a denied operation, trace the bridge policy, account binding and backend authorization separately.
-- For a product feature, follow its manifest, web entry, adapter and backend in the application repository. Keep product-specific behavior and local fixtures there. Extend the shared SDK only for a reusable capability. Check affected consumers before changing an interface.
+- For a missing web app, check the configured HTTPS portal, browser account, application launch URL and gateway policy. Web access must work with zero modules. Keep remote pages in the browser without access to the native bridge. Fix ordinary web features in the deployed application.
+- For a missing native feature, check the optional module selection, generated registry, native account's catalog and mobile gateway registration. Trace the packaged entry, adapter policy and backend authorization in the application repository. Keep product behavior and fixtures there. Extend the SDK only for a reusable capability.
 - For packaging, distinguish trusted local projects from externally reviewed release inputs. Verify the actual manifest, artifact digests, dependencies, workers and capabilities. Reject mismatches. Never grant capabilities solely because a module requests them.
 
 ## Verify the affected boundary
 
 Use `hehmde-security` for access and device capabilities. Check an allowed request and relevant denials, including another account, an unapproved destination or a native-only action attempted through the web bridge. Keep credentials out of JavaScript and Gradle inputs.
 
-Follow the host's local checks and the application's module tests. For integration changes, compare a fixture-only build with a build using the application's external descriptor. Exercise affected flows on an emulator or device. For resolver changes, also package an unrelated module and reject invalid registry inputs. For upgrades, check persisted account data, work IDs and removal cleanup.
+Follow the host's local checks and the application's module tests. For integration changes, compare a portal-only build with a combined build using the application's external descriptor. Check web access before native sign-in and after native denial. Test the same web operation in the ordinary browser and the Custom Tab. Offline fixtures cannot establish portal access. Exercise affected flows on an emulator or device. For resolver changes, also package an unrelated module and reject invalid registry inputs. For upgrades, check persisted account data, work IDs and removal cleanup.
 
 Use `hehmde-result-verification` to distinguish local builds, signed APKs and live access checks. Follow the host release procedure for distribution and obtain independent review for permission or release ownership changes.
